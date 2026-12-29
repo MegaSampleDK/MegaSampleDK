@@ -9,7 +9,7 @@ z80asm -o saida/zf.bin demo/z80.asm
 m68k-linux-gnu-as -m68000 -I saida -o saida/inicio.o demo/inicio.s
 m68k-linux-gnu-as -m68000 -o saida/graficos.o saida/graficos.s
 m68k-linux-gnu-gcc -m68000 -O2 -fomit-frame-pointer -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -fno-tree-loop-distribute-patterns -Wall -Wno-builtin-declaration-mismatch -I saida -c -o saida/demo.o demo/demo.c
-m68k-linux-gnu-ld --no-warn-rwx-segments --no-warn-execstack -T demo/demo.ld -o saida/demo.elf saida/inicio.o saida/demo.o saida/graficos.o
+m68k-linux-gnu-ld --no-check-sections --no-warn-rwx-segments --no-warn-execstack -T demo/demo.ld -o saida/demo.elf saida/inicio.o saida/demo.o saida/graficos.o
 m68k-linux-gnu-objcopy -O binary -j .text -j .rodata -j .dados saida/demo.elf saida/megablast.bin
 python3 - <<'P'
 f='saida/megablast.bin'; d=bytearray(open(f,'rb').read()); z=1<<20

@@ -1,5 +1,6 @@
 | MegaSampleDK, demo: cabecalho, partida, interrupcoes e a rotina de som (8 amostras + FM)
 	.include "fm.inc"
+	.include "dados-demo.inc"
 	.set	BUF,   0xFFFF8000		| bloco em montagem (224 bytes)
 	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, proximo trecho.w)
 	.set	POSI,  0xFFFF8140
@@ -14,10 +15,44 @@
 	.set	PRONTO,0xFFFF8154		| aviso que o Z80 vai ler: escritas de FM + 1.b
 	.set	MUDOF, 0xFFFF8158		| msdk_mudo que o FM ja obedeceu.w
 	.set	PANS,  0xFFFF815A		| lado de cada canal de FM que a musica pediu (6 bytes; o ultimo e do canal 6, que e o DAC)
+	.set	OCUP,  0xFFFF8176		| msdk_som esta rodando.b
 	.globl	msdk_evento, msdk_linha, msdk_mudo
 	.set	msdk_mudo,   0xFFFF8156		| .w: canais calados (bits 0-7 amostras, 8-12 FM); vale ate alguem mudar, a volta da musica nao mexe
 	.set	msdk_evento, 0xFFFF8150		| .w: notas deste bloco (bits 0-7 amostras, 8-12 FM); quem le zera
 	.set	msdk_linha,  0xFFFF8152		| .w: linha da musica (0 .. total-1)
+| ---- ROM maior que 4 MB (mapeador da SEGA, o do Super Street Fighter 2): cada voz de uma passada da soma le por uma janela de 512 KB.
+| A troca custa so escrever 4 registradores por passada. O jogo pode usar as janelas fora de msdk_som: ele guarda em msdk_janelas
+| os bancos que quer em 200000, 280000, 300000 e 380000, e o driver poe de volta quando acaba.
+	.set	BANC,  0xFFFF816A		| banco de cada voz neste bloco (8 bytes)
+	.set	msdk_janelas, 0xFFFF8172	| 4 bytes
+	.set	JANELA, 0xA130F9		| F9, FB, FD, FF
+	.macro	TROCA	de
+	move.b	(\de).w,JANELA
+	move.b	(\de+1).w,JANELA+2
+	move.b	(\de+2).w,JANELA+4
+	move.b	(\de+3).w,JANELA+6
+	.endm
+	.macro	ARRUMA				| na partida: tudo em ordem, como num cartucho de 4 MB
+	move.l	#0x04050607,(msdk_janelas).w
+	move.b	#1,0xA130F3
+	move.b	#2,0xA130F5
+	move.b	#3,0xA130F7
+	TROCA	msdk_janelas
+	.endm
+	.macro	BANCO				| d0 = endereco na ROM (ate 32 MB) -> endereco na janela d5; o banco vai para (a1)+
+	move.l	%d0,%d4
+	swap	%d4
+	lsr.w	#3,%d4
+	move.b	%d4,(%a1)+
+	andi.l	#0x7FFFF,%d0
+	add.l	%d5,%d0
+	addi.l	#0x80000,%d5
+	btst	#22,%d5
+	beq.s	8f
+	move.l	#0x200000,%d5
+8:
+	.endm
+	.globl	msdk_janelas
 	.section .vetores,"ax"
 	.long	0x00FFFE00, inicio
 	.rept	26
@@ -27,7 +62,11 @@
 	.rept	32
 	.long	erro
 	.endr
+	.if	BANCOS
+	.ascii	"SEGA SSF        "
+	.else
 	.ascii	"SEGA MEGA DRIVE "
+	.endif
 	.ascii	"(C)MSDK 2026.DEC"
 	.ascii	"MEGA BLAST - MEGASAMPLEDK DEMO                  "
 	.ascii	"MEGA BLAST - MEGASAMPLEDK DEMO                  "
@@ -67,6 +106,9 @@ inicio:	move.w	#0x2700,%sr
 7:	dbra	%d0,7b
 	move.w	#0,0xA11100
 	move.w	#0x100,0xA11200
+	.if	BANCOS
+	ARRUMA
+	.endif
 	jsr	main
 	bra	erro
 
@@ -89,6 +131,7 @@ msdk_comeca:
 	move.l	#0xC0C0C0C0,(PANS).w
 	move.b	#0xC0,(PANS+4).w
 	clr.w	(msdk_mudo).w
+	sf	(OCUP).w
 	clr.w	(MUDOF).w
 volta:	move.l	dados+4,(POSI).w
 	move.w	dados+8,(LINHA).w
@@ -114,6 +157,10 @@ volta:	move.l	dados+4,(POSI).w
 	move.w	#0,(%a6)
 	.endm
 msdk_som:
+	tst.b	(OCUP).w			| a interrupcao de quadro pode chegar com o som ainda rodando: nao pode entrar duas vezes
+	beq.s	1f
+	rts
+1:	st	(OCUP).w
 	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	lea	0xA11100,%a6
 	lea	0xA01F00,%a1
@@ -252,6 +299,10 @@ vozes:	lea	(VOZ).w,%a4
 	movea.l	dados+12,%a5
 	lea	-32(%sp),%sp
 	movea.l	%sp,%a2
+	.if	BANCOS
+	lea	(BANC).w,%a1
+	move.l	#0x200000,%d5
+	.endif
 	moveq	#7,%d2
 1:	move.l	%a3,%d0
 	tst.w	4(%a4)
@@ -266,11 +317,18 @@ vozes:	lea	(VOZ).w,%a4
 2:	lsr.w	#1,%d3				| calada: soma o silencio dela, mas o ponteiro ja andou
 	bcc.s	3f
 	move.l	%a3,%d0
-3:	move.l	%d0,(%a2)+
+3:
+	.if	BANCOS
+	BANCO
+	.endif
+	move.l	%d0,(%a2)+
 	lea	224(%a3),%a3
 	addq.l	#8,%a4
 	dbra	%d2,1b
 | ---- a soma: 4 amostras por instrucao
+	.if	BANCOS
+	TROCA	BANC
+	.endif
 	.set	k,0
 	movem.l	(%sp)+,%a0-%a3
 	.rept	56
@@ -281,6 +339,9 @@ vozes:	lea	(VOZ).w,%a4
 	move.l	%d0,(BUF+k).w
 	.set	k,k+4
 	.endr
+	.if	BANCOS
+	TROCA	BANC+4
+	.endif
 	movem.l	(%sp)+,%a0-%a3
 	lea	0xA01600,%a4
 	move.w	(VEZ).w,%d0
@@ -314,9 +375,13 @@ vozes:	lea	(VOZ).w,%a4
 	.endif
 	SOLTA
 	.endr
+	.if	BANCOS
+	TROCA	msdk_janelas
+	.endif
 	addq.w	#1,(VEZ).w
 	andi.w	#3,(VEZ).w
 sai:	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	sf	(OCUP).w
 	rts
 
 | apaga os 3840 bytes do quadro 3D, do fim para o comeco

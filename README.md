@@ -8,6 +8,8 @@ A compiler + driver that plays **8 samples at the same time** on the Mega Drive 
 
 **[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
+The song: [open it in Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [.fur project](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**only works in our [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, not in the regular Furnace)
+
 This is an early proof of concept. It has been tested in three emulators, **not yet on a real console**: if you have a flashcart, please
 try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it went (console model, a photo of the bottom line and, if possible, a recording).
 
@@ -23,6 +25,7 @@ Everything is here and free to use (MIT), but **it is not a ready-made game driv
 | Building the ROMs, reading and changing the code | works |
 | 8 sample voices + 5 FM channels with video running | works in the demo (`demo/`) |
 | Muting any channel | works in the demo |
+| ROMs larger than 4 MB, with bank switching | works, tested in emulators up to 16 MB |
 | Your own samples and notes | works, but the song has to be written as text (`musica.txt`) |
 | Your own FM music | not yet: the FM file of the demo was made for this song, and there is no converter here |
 | Importing from Furnace, VGM or XGM | not yet |
@@ -150,12 +153,12 @@ per frame. The bottom line is a live meter: % of the frame used by sound and by 
 |---|---|
 | Sound: 8 samples + FM, in the video interrupt | ~10 to 13% of the frame |
 | Sound + video in the heaviest scenes | ~71 to 74% of the frame on average |
-| Lost frames | 9 in 8,600 |
-| DAC bytes identical to the prediction | 1,899,950 of 1,899,950 |
+| Lost frames | 12 in 8,600 |
+| DAC bytes identical to the prediction | 1,899,974 of 1,899,974 |
 | FM writes in the right order and block | 29,404 of 29,404 |
-| Gaps longer than 2 samples | 16 in 1.9 million; the longest is 2.5 samples |
+| Gaps longer than 2 samples | 22 in 1.9 million; the longest is 2.6 samples |
 
-Checked again in BlastEm, which is stricter about timing: 1,900,761 of 1,900,761 DAC bytes and 29,408 of 29,408 FM writes identical in
+Checked again in BlastEm, which is stricter about timing: 1,900,696 of 1,900,696 DAC bytes and 29,408 of 29,408 FM writes identical in
 the demo, and 1,996,842 of 1,996,842 DAC bytes in the proof ROM. The balance between FM and samples is within 0 to 1.1 dB of the original
 Furnace project (60 Hz to 2.5 kHz). Above ~5 kHz the samples are duller than in the project, because of the 13.3 kHz rate.
 
@@ -174,8 +177,26 @@ The whole demo fits in **1 MB** (8 megabits). None of the savings below changes 
 | Notes | 11 KB | 11 KB |
 
 The trade is ROM for CPU: one second of ready-made sound costs 13 KB, and each extra note or volume of a sample is another copy. *Mega Blast*
-is a showcase with 208 ready-made sounds. In a game, songs should share the same sounds. A cartridge larger than 4 MB needs bank switching, which
-the driver does not do yet.
+is a showcase with 208 ready-made sounds. In a game, songs should share the same sounds.
+
+### ROMs larger than 4 MB
+
+The driver supports the standard SEGA mapper (the one in Super Street Fighter 2, header `SEGA SSF`), up to 32 MB. It turns itself on when the
+sounds go past 4 MB; force it with `BANCOS=1`.
+
+- Each of the 4 voices added in a pass reads through its own 512 KB window (`200000`, `280000`, `300000`, `380000`), so voices can be in 4 different
+  banks at once. Between the two passes the driver writes 4 registers. No sound is copied to RAM.
+- The compiler never leaves a block across two banks. The notes, the table and the FM must stay in the first 2 MB.
+- The game can use those windows too, outside `msdk_som`: write the 4 banks it wants to `msdk_janelas` and the driver restores them when it finishes.
+  An interrupt that fires during `msdk_som` must not read through them.
+- Measured cost in Genesis Plus GX: 12.0% → 12.9% of the frame. ROMs up to 4 MB pay nothing.
+
+| *Mega Blast* with its sounds spread over the whole ROM | Bytes on the DAC identical to the prediction |
+|---|---|
+| 8 MB | 100% in Genesis Plus GX, BlastEm and PicoDrive |
+| 16 MB | 100% in BlastEm and PicoDrive |
+
+To repeat it: `ESPALHA=8 sh compilar-demo.sh`. How far it goes on a real console depends on the cartridge or flashcart, and that has not been tested.
 
 ### Listen to each channel
 
@@ -186,7 +207,7 @@ This works because nothing is premixed: the 8 voices only meet when the 68000 ad
 silence instead, so it comes back at the right point. An FM channel is muted by turning off its left and right outputs. Costs two instructions per voice.
 In a game, write the mask to `msdk_mudo` (bits 0-7: samples, 8-12: FM).
 
-Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,275 of 9,275 sound blocks identical to the prediction.
+Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,274 of 9,274 sound blocks identical to the prediction.
 
 ## What is missing to become a game driver
 
@@ -219,6 +240,7 @@ In order. A step is only done when its test passes.
 - Every piece of sound starts at an even address and its size is a multiple of 224. The end of a piece can point to the next one.
 - The compiler **fails** if the sum leaves 0..255. Never leave that for the console to solve.
 - Stop the Z80 for less than one sample at a time.
+- `msdk_som` cannot be entered twice: the frame interrupt may arrive while it is still running (there is a lock for that).
 - After changing the driver, run `teste/confere.py`: it must give 100%.
 
 ### More voices (calculated, not tested)
@@ -259,6 +281,8 @@ Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ain
 
 **[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
+A música: [abrir no Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [projeto .fur](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**só funciona no nosso [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, não no Furnace normal)
+
 Isto é uma prova de conceito, ainda no começo. Foi testada em três emuladores, **ainda não num console de verdade**: se você tem
 flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleDK/issues) como foi (modelo do console, foto da última linha da tela e, se der, uma gravação).
 
@@ -274,6 +298,7 @@ Está tudo aqui e o uso é livre (MIT), mas **ainda não é um driver de jogo pr
 | Montar as ROMs, ler e mudar o código | funciona |
 | 8 vozes de amostra + 5 canais de FM com vídeo rodando | funciona na demo (`demo/`) |
 | Calar qualquer canal | funciona na demo |
+| ROM maior que 4 MB, com troca de bancos | funciona, testado em emuladores até 16 MB |
 | Suas amostras e notas | funciona, mas a música tem que ser escrita em texto (`musica.txt`) |
 | Sua música em FM | ainda não: o arquivo de FM da demo foi feito para esta música, e não há conversor aqui |
 | Importar do Furnace, VGM ou XGM | ainda não |
@@ -400,12 +425,12 @@ por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e c
 |---|---|
 | Som: 8 amostras + FM, na interrupção de vídeo | ~10 a 13% do quadro |
 | Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média |
-| Quadros perdidos | 9 em 8.600 |
-| Bytes no DAC iguais aos previstos | 1.899.950 de 1.899.950 |
+| Quadros perdidos | 12 em 8.600 |
+| Bytes no DAC iguais aos previstos | 1.899.974 de 1.899.974 |
 | Escritas de FM na ordem e no bloco certos | 29.404 de 29.404 |
-| Pausas maiores que 2 amostras | 16 em 1,9 milhão; a maior tem 2,5 amostras |
+| Pausas maiores que 2 amostras | 22 em 1,9 milhão; a maior tem 2,6 amostras |
 
-Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.900.761 de 1.900.761 bytes no DAC e 29.408 de 29.408 escritas de FM
+Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.900.696 de 1.900.696 bytes no DAC e 29.408 de 29.408 escritas de FM
 iguais na demo, e 1.996.842 de 1.996.842 bytes no DAC na ROM de prova. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
 original do Furnace (60 Hz a 2,5 kHz). Acima de ~5 kHz as amostras são mais abafadas que no projeto, por causa da taxa de 13,3 kHz.
 
@@ -424,8 +449,26 @@ A demo inteira cabe em **1 MB** (8 megabits). Nenhuma das economias abaixo muda 
 | Notas | 11 KB | 11 KB |
 
 A troca é ROM por processador: cada segundo de som pronto custa 13 KB, e cada nota ou volume a mais de uma amostra é outra cópia. A *Mega
-Blast* é uma vitrine, com 208 sons prontos. Num jogo, as músicas devem dividir os mesmos sons. Cartucho maior que 4 MB precisa de troca de
-bancos, que o driver ainda não faz.
+Blast* é uma vitrine, com 208 sons prontos. Num jogo, as músicas devem dividir os mesmos sons.
+
+### ROM maior que 4 MB
+
+O driver usa o mapeador padrão da SEGA (o do Super Street Fighter 2, cabeçalho `SEGA SSF`), até 32 MB. Ele se liga sozinho quando os sons passam
+de 4 MB; para forçar, use `BANCOS=1`.
+
+- Cada uma das 4 vozes somadas numa passada lê pela sua própria janela de 512 KB (`200000`, `280000`, `300000`, `380000`), então elas podem estar em
+  4 bancos diferentes ao mesmo tempo. Entre as duas passadas, o driver escreve 4 registradores. Nenhum som é copiado para a RAM.
+- O compilador nunca deixa um bloco dividido entre dois bancos. As notas, a tabela e o FM têm que ficar nos primeiros 2 MB.
+- O jogo também pode usar essas janelas, fora de `msdk_som`: escreva em `msdk_janelas` os 4 bancos que ele quer, e o driver põe de volta quando acaba.
+  Uma interrupção que entre durante `msdk_som` não pode ler por elas.
+- Custo medido no Genesis Plus GX: de 12,0% para 12,9% do quadro. ROM de até 4 MB não paga nada.
+
+| *Mega Blast* com os sons espalhados pela ROM inteira | Bytes no DAC iguais aos previstos |
+|---|---|
+| 8 MB | 100% no Genesis Plus GX, no BlastEm e no PicoDrive |
+| 16 MB | 100% no BlastEm e no PicoDrive |
+
+Para repetir: `ESPALHA=8 sh compilar-demo.sh`. Até onde vai num console de verdade depende do cartucho ou flashcart, e isso não foi testado.
 
 ### Ouvir cada canal
 
@@ -436,7 +479,7 @@ Isso funciona porque nada vem misturado: as 8 vozes só se juntam na hora em que
 o silêncio dela, e por isso ela volta no ponto certo. O canal de FM é calado desligando a saída dele nos dois lados. Custa duas instruções por voz.
 Num jogo, é só escrever a máscara em `msdk_mudo` (bits 0 a 7: amostras, 8 a 12: FM).
 
-Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.275 de 9.275 blocos de som iguais aos previstos.
+Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.274 de 9.274 blocos de som iguais aos previstos.
 
 ## O que falta para virar driver de jogo
 
@@ -469,6 +512,7 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
 - Todo trecho de som começa em endereço par e tem tamanho múltiplo de 224. O fim de um trecho pode apontar para o próximo.
 - O compilador **falha** se a soma sair de 0..255. Nunca deixar isso para o console resolver.
 - Parar o Z80 por menos de uma amostra de cada vez.
+- `msdk_som` não pode entrar duas vezes: a interrupção de quadro pode chegar com ela ainda rodando (há uma trava para isso).
 - Depois de mexer no driver, rodar `teste/confere.py`: tem que dar 100%.
 
 ### Conta para mais vozes (calculado, não testado)

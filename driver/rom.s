@@ -6,13 +6,50 @@
 	.set	BLOC,  0xFFFF8146		| blocos ate a proxima linha.w
 	.set	VEZ,   0xFFFF8148		| qual dos quatro blocos do Z80 preencher.w
 	.set	DADOS, 0x10000
+	.include "dados.inc"
+| ---- ROM maior que 4 MB (mapeador da SEGA, o do Super Street Fighter 2): cada voz de uma passada da soma le por uma janela de 512 KB.
+| A troca custa so escrever 4 registradores por passada. O jogo pode usar as janelas fora de msdk_som: ele guarda em msdk_janelas
+| os bancos que quer em 200000, 280000, 300000 e 380000, e o driver poe de volta quando acaba.
+	.set	BANC,  0xFFFF816A		| banco de cada voz neste bloco (8 bytes)
+	.set	msdk_janelas, 0xFFFF8172	| 4 bytes
+	.set	JANELA, 0xA130F9		| F9, FB, FD, FF
+	.macro	TROCA	de
+	move.b	(\de).w,JANELA
+	move.b	(\de+1).w,JANELA+2
+	move.b	(\de+2).w,JANELA+4
+	move.b	(\de+3).w,JANELA+6
+	.endm
+	.macro	ARRUMA				| na partida: tudo em ordem, como num cartucho de 4 MB
+	move.l	#0x04050607,(msdk_janelas).w
+	move.b	#1,0xA130F3
+	move.b	#2,0xA130F5
+	move.b	#3,0xA130F7
+	TROCA	msdk_janelas
+	.endm
+	.macro	BANCO				| d0 = endereco na ROM (ate 32 MB) -> endereco na janela d5; o banco vai para (a1)+
+	move.l	%d0,%d4
+	swap	%d4
+	lsr.w	#3,%d4
+	move.b	%d4,(%a1)+
+	andi.l	#0x7FFFF,%d0
+	add.l	%d5,%d0
+	addi.l	#0x80000,%d5
+	btst	#22,%d5
+	beq.s	8f
+	move.l	#0x200000,%d5
+8:
+	.endm
 	.text
 	.org	0
 	.long	0x00FFFE00, inicio
 	.rept	62
 	.long	erro
 	.endr
+	.if	BANCOS
+	.ascii	"SEGA SSF        "
+	.else
 	.ascii	"SEGA MEGA DRIVE "
+	.endif
 	.ascii	"(C)RG   2026.DEC"
 	.ascii	"MEGASAMPLEDK - PROVA DE 8 AMOSTRAS              "
 	.ascii	"MEGASAMPLEDK - PROVA DE 8 AMOSTRAS              "
@@ -57,6 +94,9 @@ inicio:	move.w	#0x2700,%sr
 7:	dbra	%d0,7b
 	move.w	#0,0xA11100
 	move.w	#0x100,0xA11200
+	.if	BANCOS
+	ARRUMA
+	.endif
 	move.w	#0,(VEZ).w
 	bsr	comeca
 	bsr	som				| comeca com tres blocos de reserva
@@ -123,6 +163,10 @@ vozes:	lea	(VOZ).w,%a4
 	movea.l	DADOS+12,%a6
 	lea	-32(%sp),%sp
 	movea.l	%sp,%a2
+	.if	BANCOS
+	lea	(BANC).w,%a1
+	move.l	#0x200000,%d5
+	.endif
 	moveq	#7,%d2
 1:	move.l	%a3,%d0
 	tst.w	4(%a4)
@@ -134,11 +178,18 @@ vozes:	lea	(VOZ).w,%a4
 5:	subq.w	#1,4(%a4)
 	move.l	(%a4),%d0
 	addi.l	#224,(%a4)
-2:	move.l	%d0,(%a2)+
+2:
+	.if	BANCOS
+	BANCO
+	.endif
+	move.l	%d0,(%a2)+
 	lea	224(%a3),%a3
 	addq.l	#8,%a4
 	dbra	%d2,1b
 | ---- a soma: 4 amostras por instrucao. nunca passa de um byte para o outro porque o compilador garantiu 0..255
+	.if	BANCOS
+	TROCA	BANC
+	.endif
 	.set	k,0
 	movem.l	(%sp)+,%a0-%a3
 	.rept	56
@@ -149,6 +200,9 @@ vozes:	lea	(VOZ).w,%a4
 	move.l	%d0,(BUF+k).w
 	.set	k,k+4
 	.endr
+	.if	BANCOS
+	TROCA	BANC+4
+	.endif
 	movem.l	(%sp)+,%a0-%a3
 	lea	0xA01600,%a4
 	move.w	(VEZ).w,%d0
@@ -180,6 +234,9 @@ vozes:	lea	(VOZ).w,%a4
 	.endr
 	move.w	#0,(%a6)
 	.endr
+	.if	BANCOS
+	TROCA	msdk_janelas
+	.endif
 	lea	0xA01F00,%a1
 	adda.w	(VEZ).w,%a1
 	move.w	#0x100,(%a6)

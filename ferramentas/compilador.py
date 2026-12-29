@@ -64,28 +64,45 @@ for l in linhas:
     for c in sorted(l): lin += struct.pack('>H', ids[l[c]] if l[c] else 0)
 # cada som e uma corrente de trechos (endereco, blocos, proximo trecho). Bloco de 224 amostras igual a outro ja guardado, ou igual ao
 # silencio da voz, nao entra de novo: a corrente aponta para o que ja existe. Os bytes que chegam no DAC sao os mesmos
-o_tab = 16; onde = {}; dados = bytearray(); ent = []
+# ROM maior que 4 MB: os sons ficam em bancos de 512 KB, e nenhum bloco pode ficar metade em cada banco (o trecho e cortado ali)
+o_tab = 16; BANCO = 1 << 19; ESPALHA = int(float(os.environ.get('ESPALHA', 0)) * (1 << 20))    # ESPALHA=MB: teste, distribui os sons numa ROM deste tamanho
 def corrente(x, c):
     bs = [x[i:i + BLOCO].tobytes() for i in range(0, len(x), BLOCO)]; quieto = bytes([int(desl[c])]) * BLOCO
     while len(bs) > 1 and bs[-1] == quieto: bs.pop()        # o fim em silencio nem precisa existir
     r = []
     for q in bs:
         if q == quieto: r.append(['s', c, 1]); continue
-        if q not in onde: onde[q] = len(dados); dados.extend(q)
+        if q not in onde:
+            if bancos and (BASE + o_dad + len(dados)) % BANCO > BANCO - BLOCO: dados.extend(bytes(-(BASE + o_dad + len(dados)) % BANCO))
+            onde[q] = len(dados); dados.extend(q)
         if r and r[-1][0] == 'd' and r[-1][1] + r[-1][2] * BLOCO == onde[q]: r[-1][2] += 1
         else: r.append(['d', onde[q], 1])
     return r
-cor = [corrente(x, k[3]) for k, x in b8.items()]; livre = len(cor) + 1; mais = []
-for r in cor:
-    ent.append(r[0] + [livre if len(r) > 1 else 0])
-    for i, q in enumerate(r[1:]): livre += 1; mais.append(q + [livre if i < len(r) - 2 else 0])
-ent += mais; assert len(ent) < 4095, 'trechos demais'
-o_sil = o_tab + 8 * (len(ent) + 1); o_lin = o_sil + len(sil); o_dad = (o_lin + len(lin) + 1) & ~1
+bancos = ESPALHA > 0 or os.environ.get('BANCOS') == '1'; o_dad = 0
+while True:         # o tamanho da tabela depende de onde os trechos sao cortados: repete ate assentar
+    onde = {}; dados = bytearray(); ent = []; cor = []
+    for i, (k, x) in enumerate(b8.items()):
+        if ESPALHA: dados.extend(bytes(max(0, (i * (ESPALHA - (1 << 17)) // len(b8) - BASE - o_dad - len(dados)) & ~1)))
+        cor.append(corrente(x, k[3]))
+    livre = len(cor) + 1; mais = []
+    for r in cor:
+        ent.append(r[0] + [livre if len(r) > 1 else 0])
+        for i, q in enumerate(r[1:]): livre += 1; mais.append(q + [livre if i < len(r) - 2 else 0])
+    ent += mais; assert len(ent) < 4095, 'trechos demais'
+    o_sil = o_tab + 8 * (len(ent) + 1); o_lin = o_sil + len(sil); novo = (o_lin + len(lin) + 1) & ~1; fim = BASE + novo + len(dados)
+    if bancos: novo = max(o_dad, (novo + 255) & ~255)
+    if fim > 4 << 20 and not bancos: bancos = True; continue
+    if novo == o_dad or not bancos: o_dad = novo; break
+    o_dad = novo
+assert not bancos or BASE + o_dad <= 2 << 20, 'tabela e notas tem que ficar nos primeiros 2 MB'
+assert fim <= 32 << 20, 'passou de 32 MB'
+open(sys.argv[2].rsplit('.', 1)[0] + '.inc', 'w').write(f'\t.set\tBANCOS, {int(bancos)}\t\t| 1 = ROM maior que 4 MB, com troca de bancos\n')
 tab = bytearray(8) + b''.join(struct.pack('>IHH', BASE + (o_sil + e * BLOCO if t == 's' else o_dad + e), n, prox * 8) for t, e, n, prox in ent)
 out = struct.pack('>IIHHI', BASE + o_sil, BASE + o_lin, TOT, len(b8), BASE + o_tab) + tab + sil + lin
 out += bytes(o_dad - len(out)) + dados; open(sys.argv[2], 'wb').write(out)
 sn = 10 * np.log10(total.var() / ((soma - soma.mean()) / esc - (total - total.mean())).var())
 print(f'{len(S)} amostras -> {len(b8)} variantes, {len(dados)/1024:.0f} KB de som (seriam {sum(map(len, b8.values()))/1024:.0f}), {len(ent)} trechos, {len(lin)/1024:.1f} KB de notas; musica {mix.shape[1]/R:.1f} s')
+if bancos: print(f'com troca de bancos: sons ate {fim / (1 << 20):.1f} MB, em {len({(BASE + (o_sil + e * BLOCO if t == chr(115) else o_dad + e)) >> 19 for t, e, n, p in ent})} bancos')
 print(f'escala {esc:.2f} (127 = amostra inteira no DAC)')
 print(f'deslocamentos {desl.tolist()} (soma {desl.sum()}); mistura vai de {soma.min()} a {soma.max()}; sinal/ruido {sn:.1f} dB')
 if len(sys.argv) > 3: np.save(sys.argv[3], soma.astype(np.uint8))
