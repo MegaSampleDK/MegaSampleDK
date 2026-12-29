@@ -50,6 +50,13 @@ for n in range(9):
         if y % 2 or 1: t[y, :7] = 14
     t[::2, :] = np.where(t[::2, :] == 14, 13, t[::2, :]); med.append(t)
 grava('g_med', med)
+# ---- nomes dos canais nos medidores (S F 1..8), em tres estados: calado, escolhido, escolhido e calado
+rot = []
+for fundo, frente in ((0, 7), (14, 1), (7, 1)):
+    for c in 'SF12345678':
+        l = letra(c); t = np.full((8, 8), fundo, np.uint8); t[l > 0] = frente
+        rot.append(t)
+grava('g_rot', rot)
 # ---- estrelas e bolas (sprites)
 est = []
 for r, c in ((0, 15), (1, 9), (1, 15)):
@@ -83,7 +90,7 @@ def logo(txt, tam, inclina=.18):
     for y in range(a, z + 1):
         t = (y - a) / (z - a); i = 3 + int(t / .5 * 6) if t < .5 else 9 + int((t - .5) / .5 * 5.99); o[y][m[y]] = min(15, i)
     return o
-ts1, m1 = tiles(logo('OITO VOZES', 44)); ts2, m2 = tiles(logo('MegaSampleDK', 36))
+ts1, m1 = tiles(logo('MEGA BLAST', 41)); ts2, m2 = tiles(logo('MegaSampleDK', 36))
 grava('g_logo1', ts1); words('m_logo1', m1); grava('g_logo2', ts2); words('m_logo2', m2)
 words('p_logo', [0, cor(20, 0, 50), cor(255, 60, 220)] + [cor(*mist((20, 60, 200), (220, 255, 255), i / 5)) for i in range(6)] + [cor(*mist((90, 0, 120), (255, 180, 80), i / 6)) for i in range(7)])
 # ---- estrada: ceu transparente (o degrade vem da cor de fundo), sol listrado, montanhas, chao que anda pela paleta
@@ -148,4 +155,4 @@ open(S + '/graficos.s', 'w').write('\n'.join(asm) + '\n'); open(S + '/graficos.h
 print(' '.join(f'{h.split()[1][2:]}={h.split()[2]}' for h in hdr if h.startswith('#define')))
 if len(sys.argv) > 2:
     P = np.random.RandomState(1).randint(40, 255, (16, 3), np.uint8); P[0] = 0
-    Image.fromarray(np.vstack([P[r], P[n], P[logo('OITO VOZES', 44)], P[logo('MegaSampleDK', 36)]])).save(sys.argv[2])
+    Image.fromarray(np.vstack([P[r], P[n], P[logo('MEGA BLAST', 41)], P[logo('MegaSampleDK', 36)]])).save(sys.argv[2])

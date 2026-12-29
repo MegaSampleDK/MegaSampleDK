@@ -1,6 +1,6 @@
 SYS 0 1.155 -
 SYS 1 1.006 -
-NOME Oito Vozes
+NOME Mega Blast
 LEN 64 21
 VEL 6 60
 SMP 0 amostras/bomba_Em.raw 14000 -1 -1

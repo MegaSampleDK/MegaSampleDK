@@ -9,6 +9,9 @@ extern const u16 g_letra[], o_cubocta[];
 #define VDP_HV (*(volatile u16*)0xC00008)
 #define EVENTO (*(volatile u16*)0xFFFF8150)
 #define LINHA  (*(volatile s16*)0xFFFF8152)
+#define MUDO   (*(volatile u16*)0xFFFF8156)     // canais calados: bits 0-7 amostras, 8-12 FM
+#define TODOS  0x1FFF
+#define PAD    (*(volatile u8*)0xA10003)
 extern void msdk_comeca(void), msdk_som(void), limpa_fb(void*);
 const u16 *volatile hint_ptr;
 
@@ -20,8 +23,9 @@ static inline __attribute__((always_inline)) s16 divi(s32 a, s16 b) { asm("divs.
 static inline s16 q14(s32 v) { return (s16)((v << 2) >> 16); }
 
 // ---- VRAM (em blocos de 8x8)
-enum { V_LETRA = 1, V_MED = 65, V_EST = 74, V_BOLA = 77, V_GRANDE = 96, V_FB = 352, V_LOGO = 544, V_ESTR = 720, V_TUNEL = 1230,
+enum { V_LETRA = 1, V_MED = 65, V_EST = 74, V_BOLA = 77, V_GRANDE = 96, V_FB = 352, V_LOGO = 544, V_ESTR = 720, V_TUNEL = 1230, V_ROT = 1454,
        PL_A = 0xC000, PL_W = 0xD000, PL_B = 0xE000, SPR = 0xF000, HSC = 0xF400 };
+_Static_assert(N_g_logo1 <= V_ESTR - V_LOGO && N_g_logo2 <= V_ESTR - V_LOGO && N_g_estrada <= V_TUNEL - V_ESTR && N_g_tunel <= V_ROT - V_TUNEL && V_ROT + N_g_rot <= PL_A / 32, "desenho maior que o lugar dele");
 #define FB_L 12          // 96x80 pontos: 3840 bytes
 #define FB_A 10
 #define FB_Y (FB_A * 8)
@@ -134,8 +138,8 @@ static void estrelas(void) {
 static void entra(u16 c) {
     u16 i; cena = c; raster = c == 3 || c == 4 ? 0 : 16; limpa_mapas(); for (i = 0; i < 224; i++) hsc[i][0] = hsc[i][1] = 0;
     if (c == 0 || c == 5) { poe(mapa, c ? m_logo2 : m_logo1, 40, 9, 0, 6, V_LOGO | PAL(3) | PRI); cores(3, p_logo); }
-    if (c == 0) { centro(18, "MEGA DRIVE - 8 SAMPLES AT ONCE + 5 FM"); centro(20, "LUCNIEMANN  +  BOLLUX78"); }
-    if (c == 5) { centro(18, "8 SAMPLES + 5 FM + A WHOLE GAME LEFT"); centro(20, "GITHUB.COM/MEGASAMPLEDK"); }
+    if (c == 0) { centro(18, "MEGA DRIVE - 8 SAMPLES AT ONCE + 5 FM"); centro(20, "LUCNIEMANN  +  BOLLUX78"); centro(22, "< > CHANNEL  A MUTE  B SOLO  C ALL ON"); }
+    if (c == 5) { centro(18, "8 SAMPLES + 5 FM + A WHOLE GAME LEFT"); centro(20, "GITHUB.COM/MEGASAMPLEDK"); centro(22, "< > CHANNEL  A MUTE  B SOLO  C ALL ON"); }
     if (c == 1) {
         poe(mapb, m_estrada, 40, 24, 0, 0, V_ESTR | PAL(1)); cores(1, p_estrada);
         for (i = 13; i < 24; i++) { u16 k; for (k = 40; k < 52; k++) mapb[i * 64 + k] = mapb[i * 64 + 39]; for (; k < 64; k++) mapb[i * 64 + k] = mapb[i * 64]; }
@@ -148,7 +152,7 @@ static void entra(u16 c) {
     }
     manda_mapas();
 }
-static const char MSG[] = "       NO PREMIXED MUSIC: 8 REAL SAMPLE VOICES AT 13.3 KHZ ... 60 FPS WITH 3D, DMA, SPRITES AND RASTERS ... THE Z80 NEVER READS THE ROM ... MUSIC: OITO VOZES ... CODE IS MIT, USE IT IN YOUR GAME ...       ";
+static const char MSG[] = "       NO PREMIXED MUSIC: 8 REAL SAMPLE VOICES AT 13.3 KHZ ... 60 FPS WITH 3D, DMA, SPRITES AND RASTERS ... THE Z80 NEVER READS THE ROM ... MUSIC: MEGA BLAST ... USE THE PAD TO HEAR EACH CHANNEL ALONE ... CODE IS MIT, USE IT IN YOUR GAME ...       ";
 static void letreiro(void) {
     u16 i, p = sub >> 4; s16 x = -(s16)(sub & 15);
     for (i = 0; i < 21; i++, x += 16) { char c = MSG[p + i]; if (!c) { sub = 0; break; } if (c >= 'a' && c <= 'z') c -= 32; if (c != 32) sprite(x, 128 + (SEN((x << 1) + (t << 3)) >> 9), 5, (V_GRANDE + ((c - 32) << 2)) | PAL(2) | PRI); }
@@ -200,26 +204,54 @@ static __attribute__((noinline)) void medidores(u16 ev) {
         else { h[0] = h[1] = (V_MED + n) | PRI; h[-40] = h[-39] = V_MED | PRI; }
     }
 }
+// ---- controle: setas escolhem o canal, A cala, B deixa so ele, C liga todos
+static u16 escolhido, ajuda, antes, mexeu;
+static const char ESTADO[] = "SOUND  0% VIDEO   0% DMA  . KB LOST   0 ", AJUDA[] = "< > CHANNEL  A MUTE  B SOLO  C ALL ON   ";
+static u16 le_pad(void) {       // bit 2 esquerda, 3 direita, 4 B, 5 C, 6 A
+    u16 b; PAD = 0x40; asm volatile("nop\n\tnop\n\tnop"); b = ~PAD & 0x3C; PAD = 0; asm volatile("nop\n\tnop\n\tnop"); if (!(PAD & 0x10)) b |= 0x40; PAD = 0x40; return b;
+}
+static void rotulos(void) {
+    static const char L[] = "SSSSSSSSFFFFF", N[] = "1234567812345"; u16 i, m = MUDO, *h = hud[2] + 1;
+    for (i = 0; i < 13; i++, m >>= 1, h += 3) {
+        u16 e = m & 1; if (ajuda && i == escolhido) e += 2;
+        if (!e) { h[0] = cel(L[i]) | PRI; h[1] = cel(N[i]) | PRI; }
+        else { u16 g = V_ROT + (e - 1) * 10; h[0] = (g + (i < 8 ? 0 : 1)) | PRI; h[1] = (g + 1 + N[i] - '0') | PRI; }
+    }
+}
+static void controle(void) {
+    u16 b = le_pad(), n = b & ~antes, bit = 1 << escolhido, so = MUDO == (TODOS ^ bit); antes = b; mexeu = 0;
+    if (n) {
+        if (n & 0x0C && ajuda) {        // (a primeira seta so mostra onde esta)
+            if (n & 8) escolhido = escolhido == 12 ? 0 : escolhido + 1; else escolhido = escolhido ? escolhido - 1 : 12;
+            if (so) MUDO = TODOS ^ (1 << escolhido);        // ouvindo um canal sozinho: a seta passa para o vizinho
+        }
+        if (n & 0x40) MUDO ^= bit;
+        if (n & 0x10) MUDO = so ? 0 : TODOS ^ bit;
+        if (n & 0x20) MUDO = 0;
+        if (!ajuda) texto(hud[3], AJUDA);
+        ajuda = 480; mexeu = 1; rotulos();
+    } else if (ajuda && !--ajuda) { texto(hud[3], ESTADO); mexeu = 1; rotulos(); }
+}
 int main(void) {
     static const u16 reg[] = {0x8004, 0x8134, 0x8230, 0x8334, 0x8407, 0x8578, 0x8600, 0x8700, 0x8800, 0x8900, 0x8A07, 0x8B03, 0x8C81, 0x8D3D, 0x8E00, 0x8F02, 0x9001, 0x9100, 0x9298};
-    static const struct { const u16 *d; u16 v, n; } sobe[] = {{g_letra, V_LETRA, N_g_letra}, {g_med, V_MED, N_g_med}, {g_estrela, V_EST, N_g_estrela}, {g_bola, V_BOLA, N_g_bola},
+    static const struct { const u16 *d; u16 v, n; } sobe[] = {{g_rot, V_ROT, N_g_rot}, {g_letra, V_LETRA, N_g_letra}, {g_med, V_MED, N_g_med}, {g_estrela, V_EST, N_g_estrela}, {g_bola, V_BOLA, N_g_bola},
         {g_grande, V_GRANDE, N_g_grande}, {g_logo1, V_LOGO, N_g_logo1}, {g_estrada, V_ESTR, N_g_estrada}, {g_tunel, V_TUNEL, N_g_tunel}};
     u16 i, k, ini, msom = 0, mvid = 0, mdma = 0, ult, logo = 0; u32 j;
     cena = 99; sorte = 0x1234;       // (nada de valor inicial nas variaveis: .data vai para a ROM)
     for (i = 0; i < sizeof reg / 2; i++) VDP_C = reg[i];
     VDP_L = 0x40000000; for (j = 0; j < 32768; j++) VDP_D = 0;
-    for (i = 0; i < 8; i++) { const u16 *d = sobe[i].d; u32 a = (u32)sobe[i].v << 5; VDP_L = 0x40000000 | (a & 0x3FFF) << 16 | a >> 14; for (j = (u32)sobe[i].n << 4; j; j--) VDP_D = *d++; }
+    for (i = 0; i < 9; i++) { const u16 *d = sobe[i].d; u32 a = (u32)sobe[i].v << 5; VDP_L = 0x40000000 | (a & 0x3FFF) << 16 | a >> 14; for (j = (u32)sobe[i].n << 4; j; j--) VDP_D = *d++; }
     VDP_L = 0x40000010; VDP_D = 0; VDP_D = 0;
     for (i = 0; i < 64; i++) { sorte = sorte * 25173 + 13849; estx[i] = (sorte >> 7) % 320; sorte = sorte * 25173 + 13849; esty[i] = (sorte >> 8) % 184; }
     pal[1] = 0x0200; pal[4] = 0x0622; pal[7] = 0x0A44; pal[9] = 0x0C88; pal[13] = 0x00A2; pal[14] = 0x04E6; pal[15] = 0x0EEE;
-    texto(hud[2], " S1 S2 S3 S4 S5 S6 S7 S8 F1 F2 F3 F4 F5 "); texto(hud[3], "SOUND  0% VIDEO   0% DMA  . KB LOST   0");
+    texto(hud[2], " S1 S2 S3 S4 S5 S6 S7 S8 F1 F2 F3 F4 F5 "); texto(hud[3], ESTADO); PAD = 0x40; *(volatile u8*)0xA10009 = 0x40;
     for (i = 0; i < 13; i++) nivel[i] = 1;
     msdk_comeca(); msdk_som(); msdk_som(); msdk_som(); EVENTO = 0;
     VDP_C = 0x8014; VDP_C = 0x8174; asm volatile("move.w #0x2300,%%sr" ::: "cc");
     ult = quadros;
     for (;;) {
         u16 ev; ini = linha(); k = quadros;
-        nspr = 0; ev = EVENTO; EVENTO = 0;
+        nspr = 0; controle(); ev = EVENTO & ~MUDO; EVENTO = 0;
         { u16 e = anel[t & 3]; medidores(e); if (e & 1) bate = 16; else if (bate) bate--; } anel[t & 3] = ev;       // o som sai uns 4 quadros depois de montado
         desenha();
         // o segundo logotipo entra no lugar do primeiro aos poucos, enquanto a estrada passa (e volta no fim)
@@ -229,12 +261,14 @@ int main(void) {
         envia(spr, SPR, nspr ? nspr << 2 : 4);
         if (cena < 3 || cena == 5) envia(hsc, HSC, 448); else if (t & 1) envia(hsc, HSC, 192);
         envia(hud[0], PL_W + 24 * 128, 40); envia(hud[1], PL_W + 25 * 128, 40);
+        if (mexeu || (t & 15) == 0) { envia(hud[2], PL_W + 26 * 128, 40); envia(hud[3], PL_W + 27 * 128, 40); }
         if ((t & 15) == 0) {
-            envia(hud[2], PL_W + 26 * 128, 40); envia(hud[3], PL_W + 27 * 128, 40);
+            if (!ajuda) {
             // medias de 16 quadros -> porcento do quadro (262 linhas)
             num(hud[3] + 6, (u16)((u32)mul(msom, 25) / (u16)1048), 2); { u16 v = (u32)mul(mvid, 25) / (u16)1048; num(hud[3] + 16, v > 999 ? 999 : v, 3); }
             { u16 d = (u32)mul(mdma >> 4, 20) / (u16)1024; u16 q = d / (u16)10; num(hud[3] + 25, q, 1); num(hud[3] + 27, d - q * 10, 1); }
-            num(hud[3] + 36, perdidos > 9999 ? 9999 : perdidos, 4); msom = mvid = mdma = 0;
+            num(hud[3] + 36, perdidos > 9999 ? 9999 : perdidos, 4); }
+            msom = mvid = mdma = 0;
         }
         sobra3d();
         linha_v = passou(ini, linha()); if (quadros != k) linha_v = 262;

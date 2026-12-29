@@ -6,12 +6,12 @@ A compiler + driver that plays **8 samples at the same time** on the Mega Drive 
 
 ![Demo](docs/imagens/demo.gif)
 
-**[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.mp4)
+**[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
 This is an early proof of concept. It has been tested in three emulators, **not yet on a real console**: if you have a flashcart, please
 try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it went (console model, a photo of the bottom line and, if possible, a recording).
 
-This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Oito Vozes* (2:15) using about
+This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Mega Blast* (2:15) using about
 **10% of the 68000**. What is missing is turning it into a game driver (FM, PSG, sound effects). The path is at the end of this section.
 
 ## The idea in one sentence
@@ -122,8 +122,8 @@ and 0–15 on the others).
 
 ## The demo: sound and video at the same time
 
-`demo/` is a small demoscene production with the full *Oito Vozes*: the 8 sample voices **plus the 5 FM channels**, with a video load
-similar to a game. `sh compilar-demo.sh` creates `saida/megasampledk-demo.bin` (it also needs `gcc-m68k-linux-gnu` and Pillow).
+`demo/` is a small demoscene production with the full *Mega Blast*: the 8 sample voices **plus the 5 FM channels**, with a video load
+similar to a game. `sh compilar-demo.sh` creates `saida/megablast.bin` (it also needs `gcc-m68k-linux-gnu` and Pillow).
 
 Filled 3D objects, a tunnel, a road with per-line scrolling, up to 66 sprites, colour changes by line interrupt and up to 4.7 KB of DMA
 per frame. The bottom line is a live meter: % of the frame used by sound and by video, DMA per frame and lost frames.
@@ -132,17 +132,28 @@ per frame. The bottom line is a live meter: % of the frame used by sound and by 
 |---|---|
 | Sound: 8 samples + FM, in the video interrupt | ~10 to 13% of the frame |
 | Sound + video in the heaviest scenes | ~71 to 74% of the frame on average |
-| Lost frames | 13 in 8,600, 8 of them on scene changes |
-| DAC bytes identical to the prediction | 1,903,985 of 1,903,985 |
+| Lost frames | 9 in 8,600 |
+| DAC bytes identical to the prediction | 1,903,783 of 1,903,783 |
 | FM writes in the right order and block | 29,408 of 29,408 |
-| Gaps longer than 2 samples | 19 in 1.9 million; the longest is 2.6 samples |
+| Gaps longer than 2 samples | 19 in 1.9 million; the longest is 3 samples |
 
-Checked again in BlastEm, which is stricter about timing: 1,904,670 of 1,904,670 DAC bytes and 29,408 of 29,408 FM writes identical in
+Checked again in BlastEm, which is stricter about timing: 1,904,498 of 1,904,498 DAC bytes and 29,408 of 29,408 FM writes identical in
 the demo, and 1,996,867 of 1,996,867 DAC bytes in the proof ROM. The balance between FM and samples is within 0 to 1.1 dB of the original
 Furnace project (60 Hz to 2.5 kHz). Above ~5 kHz the samples are duller than in the project, because of the 13.3 kHz rate.
 
 The screen runs at 60 frames per second. The 3D object uses only the time left in each frame, so it updates 20 to 25 times per second.
 FM goes to the Z80 together with each sound block, at most one write per sample, so samples and FM never drift apart.
+
+### Listen to each channel
+
+Left / right choose a channel, **A** mutes it, **B** plays it alone (then left / right walk through the channels one by one) and **C** turns
+everything back on. The choice stays in memory when the song loops.
+
+This works because nothing is premixed: the 8 voices only meet when the 68000 adds them. A muted voice keeps moving, but the 68000 adds its
+silence instead, so it comes back at the right point. An FM channel is muted by turning off its left and right outputs. Costs two instructions per voice.
+In a game, write the mask to `msdk_mudo` (bits 0-7: samples, 8-12: FM).
+
+Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,291 of 9,291 sound blocks identical to the prediction.
 
 ## What is missing to become a game driver
 
@@ -213,12 +224,12 @@ Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ain
 
 ![Demo](docs/imagens/cenas.png)
 
-**[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.mp4)
+**[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
 Isto é uma prova de conceito, ainda no começo. Foi testada em três emuladores, **ainda não num console de verdade**: se você tem
 flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleDK/issues) como foi (modelo do console, foto da última linha da tela e, se der, uma gravação).
 
-Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Oito Vozes*, de 2:15, gastando
+Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Mega Blast*, de 2:15, gastando
 cerca de **10% do 68000**. Falta transformar isso em driver de jogo (FM, PSG, efeitos). O caminho está no fim.
 
 ## A ideia em uma frase
@@ -328,8 +339,8 @@ primeiros e 0–15 nos outros).
 
 ## A demo: som e vídeo ao mesmo tempo
 
-`demo/` é uma pequena demoscene com a *Oito Vozes* completa: as 8 vozes de amostra **mais os 5 canais de FM**, com uma carga de vídeo
-parecida com a de um jogo. `sh compilar-demo.sh` gera `saida/megasampledk-demo.bin` (precisa também de `gcc-m68k-linux-gnu` e Pillow).
+`demo/` é uma pequena demoscene com a *Mega Blast* completa: as 8 vozes de amostra **mais os 5 canais de FM**, com uma carga de vídeo
+parecida com a de um jogo. `sh compilar-demo.sh` gera `saida/megablast.bin` (precisa também de `gcc-m68k-linux-gnu` e Pillow).
 
 Objetos 3D cheios, túnel, estrada com deslocamento por linha, até 66 sprites, troca de cor por interrupção de linha e até 4,7 KB de DMA
 por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e com vídeo, DMA por quadro e quadros perdidos.
@@ -338,17 +349,28 @@ por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e c
 |---|---|
 | Som: 8 amostras + FM, na interrupção de vídeo | ~10 a 13% do quadro |
 | Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média |
-| Quadros perdidos | 13 em 8.600, 8 deles nas trocas de cena |
-| Bytes no DAC iguais aos previstos | 1.903.985 de 1.903.985 |
+| Quadros perdidos | 9 em 8.600 |
+| Bytes no DAC iguais aos previstos | 1.903.783 de 1.903.783 |
 | Escritas de FM na ordem e no bloco certos | 29.408 de 29.408 |
-| Pausas maiores que 2 amostras | 19 em 1,9 milhão; a maior tem 2,6 amostras |
+| Pausas maiores que 2 amostras | 19 em 1,9 milhão; a maior tem 3 amostras |
 
-Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.904.670 de 1.904.670 bytes no DAC e 29.408 de 29.408 escritas de FM
+Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.904.498 de 1.904.498 bytes no DAC e 29.408 de 29.408 escritas de FM
 iguais na demo, e 1.996.867 de 1.996.867 bytes no DAC na ROM de prova. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
 original do Furnace (60 Hz a 2,5 kHz). Acima de ~5 kHz as amostras são mais abafadas que no projeto, por causa da taxa de 13,3 kHz.
 
 A tela anda a 60 quadros por segundo. O objeto 3D usa só o tempo que sobra em cada quadro, então ele se atualiza de 20 a 25 vezes por
 segundo. O FM vai para o Z80 junto com cada bloco de som, no máximo uma escrita por amostra: amostras e FM nunca saem de sincronia.
+
+### Ouvir cada canal
+
+As setas para os lados escolhem o canal, **A** cala, **B** deixa só ele tocando (aí as setas passam pelos canais um por um) e **C** liga
+todos de novo. A escolha fica na memória quando a música dá a volta.
+
+Isso funciona porque nada vem misturado: as 8 vozes só se juntam na hora em que o 68000 soma. A voz calada continua andando, mas o 68000 soma
+o silêncio dela, e por isso ela volta no ponto certo. O canal de FM é calado desligando a saída dele nos dois lados. Custa duas instruções por voz.
+Num jogo, é só escrever a máscara em `msdk_mudo` (bits 0 a 7: amostras, 8 a 12: FM).
+
+Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.291 de 9.291 blocos de som iguais aos previstos.
 
 ## O que falta para virar driver de jogo
 

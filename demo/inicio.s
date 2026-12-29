@@ -7,7 +7,11 @@
 	.set	VEZ,   0xFFFF8148
 	.set	POSF,  0xFFFF814A		| ponteiro do FM.l
 	.set	PRONTO,0xFFFF8154		| aviso que o Z80 vai ler: escritas de FM + 1.b
-	.globl	msdk_evento, msdk_linha
+	.set	MUDOF, 0xFFFF8158		| msdk_mudo que o FM ja obedeceu.w
+	.set	PANS,  0xFFFF815A		| lado de cada canal de FM que a musica pediu (5 bytes)
+	.set	EXTRA, 0xFFFF8160		| 5 escritas de FM: liga ou cala os canais
+	.globl	msdk_evento, msdk_linha, msdk_mudo
+	.set	msdk_mudo,   0xFFFF8156		| .w: canais calados (bits 0-7 amostras, 8-12 FM); vale ate alguem mudar, a volta da musica nao mexe
 	.set	msdk_evento, 0xFFFF8150		| .w: notas deste bloco (bits 0-7 amostras, 8-12 FM); quem le zera
 	.set	msdk_linha,  0xFFFF8152		| .w: linha da musica (0 .. total-1)
 	.section .vetores,"ax"
@@ -21,8 +25,8 @@
 	.endr
 	.ascii	"SEGA MEGA DRIVE "
 	.ascii	"(C)MSDK 2026.DEC"
-	.ascii	"OITO VOZES - MEGASAMPLEDK DEMO                  "
-	.ascii	"OITO VOZES - MEGASAMPLEDK DEMO                  "
+	.ascii	"MEGA BLAST - MEGASAMPLEDK DEMO                  "
+	.ascii	"MEGA BLAST - MEGASAMPLEDK DEMO                  "
 	.ascii	"GM 00000000-00"
 	.word	0
 	.ascii	"J               "
@@ -78,6 +82,10 @@ vint:	movem.l	%d0-%d7/%a0-%a6,-(%sp)
 	.globl	msdk_comeca, msdk_som, limpa_fb
 msdk_comeca:
 	move.w	#0,(VEZ).w
+	move.l	#0xC0C0C0C0,(PANS).w
+	move.b	#0xC0,(PANS+4).w
+	clr.w	(msdk_mudo).w
+	clr.w	(MUDOF).w
 volta:	move.l	dados+4,(POSI).w
 	move.w	dados+8,(LINHA).w
 	move.w	#0,(BLOC).w
@@ -142,8 +150,64 @@ fmja:	movea.l	(POSF).w,%a0
 	addq.b	#1,(PRONTO).w
 	moveq	#0,%d0
 	move.b	(%a0)+,%d0
+	move.w	%d0,%d4				| bit 7: este bloco muda o lado (B4..B6) de algum canal
+	andi.w	#0x1F,%d0
 	lsl.w	#8,%d0
 	or.w	%d0,(msdk_evento).w
+| canal de FM calado = som em nenhum dos lados: ele continua andando, e volta no ponto certo
+	move.w	(msdk_mudo).w,%d3
+	moveq	#0,%d5				| d5 = ha escritas extras?
+	tst.b	%d4
+	bpl.s	3f
+	movea.l	%a0,%a1				| guarda o lado que a musica pediu
+	move.w	%d1,%d2
+	bra.s	2f
+1:	move.b	(%a1)+,%d0			| porta 0/2, registrador, valor
+	move.b	(%a1)+,%d5
+	move.b	(%a1)+,%d6
+	subi.b	#0xB4,%d5
+	cmpi.b	#2,%d5
+	bhi.s	2f
+	andi.w	#2,%d0
+	beq.s	4f
+	addq.b	#3,%d5
+4:	andi.w	#7,%d5
+	lea	(PANS).w,%a2
+	move.b	%d6,0(%a2,%d5.w)
+2:	dbra	%d2,1b
+	moveq	#0,%d5
+	move.w	%d3,%d0
+	andi.w	#0x1F00,%d0
+	bne.s	5f
+3:	move.w	(MUDOF).w,%d0
+	eor.w	%d3,%d0
+	andi.w	#0x1F00,%d0
+	beq.s	7f
+5:	lea	(PANS).w,%a1
+	lea	(EXTRA).w,%a2
+	move.w	%d3,%d0
+	lsr.w	#8,%d0
+	move.l	#0x0000B400,%d5			| porta << 16 | registrador << 8
+	moveq	#4,%d2
+1:	swap	%d5
+	move.b	%d5,(%a2)+
+	swap	%d5
+	move.w	%d5,%d6
+	lsr.w	#8,%d6
+	move.b	%d6,(%a2)+
+	move.b	(%a1)+,%d6
+	lsr.w	#1,%d0
+	bcc.s	2f
+	moveq	#0,%d6
+2:	move.b	%d6,(%a2)+
+	addi.w	#0x0100,%d5
+	cmpi.w	#0xB700,%d5
+	bne.s	6f
+	move.l	#0x0002B400,%d5
+6:	dbra	%d2,1b
+	addq.b	#5,(PRONTO).w
+	moveq	#1,%d5
+7:	move.w	%d3,(MUDOF).w
 	move.w	(VEZ).w,%d0
 	mulu.w	#0x300,%d0
 	lea	0xA00A00,%a1
@@ -168,6 +232,16 @@ fmja:	movea.l	(POSF).w,%a0
 5:	dbra	%d0,5b
 	bra.s	1b
 4:	move.l	%a0,(POSF).w
+	tst.w	%d5
+	beq.s	vozes
+	lea	(EXTRA).w,%a0
+	moveq	#14,%d2
+	moveq	#50,%d0
+6:	dbra	%d0,6b
+	PEGA
+7:	move.b	(%a0)+,(%a1)+
+	dbra	%d2,7b
+	SOLTA
 vozes:	lea	(VOZ).w,%a4
 	movea.l	dados,%a3
 	lea	-32(%sp),%sp
@@ -179,7 +253,10 @@ vozes:	lea	(VOZ).w,%a4
 	subq.w	#1,4(%a4)
 	move.l	(%a4),%d0
 	addi.l	#224,(%a4)
-2:	move.l	%d0,(%a2)+
+2:	lsr.w	#1,%d3				| calada: soma o silencio dela, mas o ponteiro ja andou
+	bcc.s	3f
+	move.l	%a3,%d0
+3:	move.l	%d0,(%a2)+
 	lea	224(%a3),%a3
 	addq.l	#8,%a4
 	dbra	%d2,1b

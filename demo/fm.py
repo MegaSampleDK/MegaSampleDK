@@ -23,6 +23,7 @@ for k, w in W:
                 q = 0x40 + x + (r & 3)
                 if (a, q) in tl and not any(y[:2] == (a, q) for y in w[w.index((a, r, v)):]): s.append((a, q, min(127, tl[a, q] + (mais if op in SOAM[v & 7] else 0))))
     assert len(s) <= 224, 'escritas demais num bloco'
+    if any(0xb4 <= r <= 0xb6 for a, r, v in s): k |= 128      # avisa a rotina de som: este bloco muda o lado de um canal
     o += bytes([len(s), k]) + b''.join(map(bytes, s))
 if len(o) & 1: o += b'\0'
 open(sys.argv[2], 'wb').write(o); print(f'FM: {len(W)} tiques, {len(o)/1024:.0f} KB, {mais*.75:.2f} dB para baixo')
