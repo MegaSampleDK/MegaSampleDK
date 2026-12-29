@@ -1,5 +1,178 @@
 # MegaSampleDK
 
+**English** | [Português](#português)
+
+A compiler + driver that plays **8 samples at the same time** on the Mega Drive / Genesis and still leaves the console free for the game.
+
+This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Oito Vozes* (2:15) using about
+**10% of the 68000**. What is missing is turning it into a game driver (FM, PSG, sound effects). The path is at the end of this section.
+
+## The idea in one sentence
+
+The compiler gets every sound ready in advance (rate, pitch and volume), in a form that lets the 68000 **add 4 samples with a single
+instruction**. The Z80 does what it is good at: feeding the DAC on time, without ever reading the ROM.
+
+## Why current drivers stop at 3 voices
+
+The YM2612 has only one DAC, so playing several samples means someone has to add them up. In XGM2 and MDSDRV the Z80 does the adding,
+and both go up to 3 voices at ~13.3 kHz. At that rate the Z80 has ~269 cycles per sample, and much of that goes into reading the ROM,
+saturating and writing to the DAC.
+
+## How it works
+
+### 1. The compiler does everything that can be done in advance
+
+Each combination of *(sample, note, volume, voice)* used by the song becomes a ready-made **variant**:
+
+- at the final rate (13,317 Hz), already at the right pitch and volume;
+- in **unsigned** 8-bit, with a fixed offset per voice;
+- trimmed to the longest time it is ever heard, in blocks of 224 samples.
+
+The console does no volume, pitch or saturation math. Vibrato, slides and filters are also baked into the variant.
+
+### 2. The packed sum
+
+A 32-bit register holds 4 samples. `add.l (a1)+,d0` adds all 4 at once, in 14 cycles:
+
+```
+move.l (a0)+,d0     | voice 1: 4 samples
+add.l  (a1)+,d0     | voice 2
+add.l  (a2)+,d0     | voice 3
+add.l  (a3)+,d0     | voice 4
+move.l d0,(buf).w
+```
+
+This only works if no byte ever goes above 255, otherwise the carry corrupts the neighbouring sample. The compiler guarantees it: it
+plays the whole song internally, finds the highest possible overall volume and picks each voice's offset so that the sum is **always
+between 0 and 255**. That is why samples must be unsigned: negative numbers would generate carries.
+
+It takes two passes of 4 voices, because there are not enough address registers for 8 sources and a destination.
+
+### 3. Handing it to the Z80
+
+The 68000 builds the block in its own RAM and copies it to Z80 RAM with `movep.l`, which writes 4 bytes to every other address. Blocks
+are interleaved in pairs: one on even addresses, the other on odd ones.
+
+The Z80 is stopped for only ~32 bytes at a time, about half a sample. The pace comes from the YM2612 **Timer A**
+(53,267 / 4 = 13,317 Hz), so a short stop makes one sample jitter and does not delay the music.
+
+**A nice consequence:** the Z80 never reads the ROM. The classic problem of it fighting video DMA for the bus goes away.
+
+### 4. Timing
+
+One block = 224 samples = 16.8 ms, slightly longer than an NTSC frame. One call per frame keeps 4 blocks in reserve.
+Sound comes out with ~50 to 65 ms of latency.
+
+## What was measured
+
+Test song: 135.6 s, 8 voices, 55 samples, 7 or 8 voices sounding together 30% of the time.
+
+| | |
+|---|---|
+| 8-voice sum + copy (math only) | 10,636 cycles per frame, **8.3%** of the 68000 |
+| Everything: notes, sum, copy and bus waits | **9.5 to 10.3%** of the frame |
+| DAC bytes identical to the prediction | **1,996,435 of 1,996,435** |
+| Gaps longer than 2 samples | none |
+| Timing jitter | standard deviation of 11.5% of a sample |
+| Sound data in ROM | 945 KB (207 variants) + 10.6 KB of notes |
+| Signal-to-noise of the sum | 29 dB (premixed in 8-bit: 39 dB) |
+
+The first row was counted in Musashi, the rest in Genesis Plus GX. **It has not been tested on a real console yet.**
+
+## The alternatives, compared on the same song
+
+| Approach | ROM | 68000 | When to use it |
+|---|---|---|---|
+| **Packed sum (this one)** | 945 KB; grows with the *sounds* | ~10% | long songs, or several songs sharing sounds |
+| Premix everything, 8-bit | 1,746 KB; grows with *time* (13 KB/s) | ~0% | jingles, intros |
+| Premix everything, 4-bit (ADPCM) | ~873 KB (6.5 KB/s) | ~0% | short looping songs; XGM2 can already play this today |
+| Add all 8 on the Z80 | smaller | ~0% | does not fit at 13 kHz |
+
+Premixing and **reusing repeated chunks** was the first idea, and it did not work for this song: out of 336 chunks of 0.4 s, 324 were
+different. If a single voice changes, the whole chunk is a new one. It may pay off in much more repetitive songs.
+
+## Running it
+
+```
+sh compilar.sh      # creates saida/megasampledk.bin
+```
+
+It needs Python 3 (numpy, scipy), `z80asm` and `binutils-m68k-linux-gnu`. The green bar at the top of the screen is the 68000 time
+spent on sound.
+
+| File | What it is |
+|---|---|
+| `ferramentas/compilador.py` | the compiler: song + samples → `dados.bin` |
+| `driver/rom.s` | test ROM; the driver part is the `som` routine |
+| `driver/z80.asm` | Z80 program |
+| `exemplo/` | the example song (only its 8 sample voices) and its sounds |
+| `teste/` | the test: compares every byte that reached the DAC with the prediction |
+
+`musica.txt` format: `SMP id file rate ...` (signed 8-bit), `AMI id name sample`, `LEN rows patterns`,
+`N channel pattern row note instrument volume` (channels 6 to 13; note 108 = original rate, −1 = stop; volume 0–127 on the first four
+and 0–15 on the others).
+
+## What is missing to become a game driver
+
+In order. A step is only done when its test passes.
+
+1. **Test on a console.** Run the ROM on a Mega Drive with a flashcart and record the sound.
+   *Done when:* it sounds the same as the emulator, with no new noise.
+2. **DMA at the same time.** Do 7 KB of DMA per frame. The 68000 is halted during DMA, so `som` must run outside of it.
+   *Done when:* the DAC bytes are still identical.
+3. **FM.** Only the Z80 can write to the YM2612, because it keeps the DAC register selected. The 68000 puts (register, value) pairs in a
+   queue in Z80 RAM, during the same stop used to copy the sound. The Z80 uses ~135 of its 269 cycles per sample, which leaves time for
+   one write per sample, going back to register 2Ah afterwards.
+   *Done when:* 5 FM channels play along and the jitter does not increase.
+4. **PSG.** The 68000 writes directly to `C00011`. The PSG is **free**: all 8 voices come out of the DAC.
+5. **Game sound effects.** Reserve one or two voices. The compiler treats each effect as a variant and sets aside its share of the
+   0 to 255 range, so any effect can start at any time without overflowing.
+   *Done when:* firing every effect at any point never goes above 255.
+6. **SGDK library.** `MSDK_init`, `MSDK_play`, `MSDK_stop`, `MSDK_sfx`, `MSDK_frame` (once per frame).
+7. **VGM / XGM / Furnace input.** Read the samples from the DAC and PSG streams and build the 8 voices.
+8. **Saving ROM.** Choose which voice plays each note to repeat fewer variants; share variants between songs; half rate for bass
+   sounds; premix two voices that always play together.
+9. **Quality.** Spread the rounding error of the variants better, which is what separates 29 dB from 39 dB.
+10. **PAL.** It runs at 50 frames per second: it needs bigger blocks or two calls on some frames.
+
+### Rules that must not be broken
+
+- The sum of the 8 offsets is constant. A stopped voice reads **its own silence** (its offset), never zero.
+- Every variant starts at an even address and its size is a multiple of 224.
+- The compiler **fails** if the sum leaves 0..255. Never leave that for the console to solve.
+- Stop the Z80 for less than one sample at a time.
+- After changing the driver, run `teste/confere.py`: it must give 100%.
+
+### More voices (calculated, not tested)
+
+Each extra voice costs 784 cycles per frame, 0.6% of the 68000. With 16 voices the sum would be close to 15%. The limit becomes the
+volume of each voice, because they all share the same 0 to 255 range.
+
+## Test
+
+The test uses Genesis Plus GX (libretro) with `teste/registro-do-dac.patch`, which logs every write to the YM2612, and `teste/roda.c`,
+which runs the ROM without a window. Then: `python3 teste/confere.py log-file saida/soma.npy`. The patch and `roda.c` follow the
+emulator's license and are only for testing; the driver uses nothing from it.
+
+## Credits
+
+A project by Luciano Niemann ([LucNiemann](https://github.com/LucNiemann), Registro Gamer) and Daniel
+([bollux78](https://github.com/bollux78)). Consulted to understand what already exists, with no code copied:
+[SGDK / XGM2](https://github.com/Stephane-D/SGDK) by Stephane Dallongeville;
+[MDSDRV](https://github.com/superctr/MDSDRV) by superctr;
+[Mega PCM 2](https://github.com/vladikcomper/MegaPCM) by Vladikcomper.
+
+## License
+
+[MIT](LICENSE): free to use in any game, including commercial ones, as long as the copyright notice is kept. The exception is the two
+emulator files in `teste/`, as explained under "Test".
+
+---
+
+# Português
+
+[English](#megasampledk) | **Português**
+
 Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ainda sobrar console para o jogo.
 
 Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Oito Vozes*, de 2:15, gastando
