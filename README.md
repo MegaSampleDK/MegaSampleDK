@@ -4,6 +4,13 @@
 
 A compiler + driver that plays **8 samples at the same time** on the Mega Drive / Genesis and still leaves the console free for the game.
 
+![Demo](imagens/demo.gif)
+
+**[Watch the video with sound](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.mp4)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.bin)** | [All downloads](https://github.com/MegaSampleDK/MegaSampleDK/releases)
+
+This is an early proof of concept. It has been tested in three emulators, **not yet on a real console**: if you have a flashcart, please
+try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it went (console model, a photo of the bottom line and, if possible, a recording).
+
 This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Oito Vozes* (2:15) using about
 **10% of the 68000**. What is missing is turning it into a game driver (FM, PSG, sound effects). The path is at the end of this section.
 
@@ -201,6 +208,13 @@ emulator files in `teste/`, as explained under "Test".
 [English](#megasampledk) | **Português**
 
 Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ainda sobrar console para o jogo.
+
+![Demo](imagens/cenas.png)
+
+**[Ver o vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.mp4)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.bin)** | [Todos os arquivos](https://github.com/MegaSampleDK/MegaSampleDK/releases)
+
+Isto é uma prova de conceito, ainda no começo. Foi testada em três emuladores, **ainda não num console de verdade**: se você tem
+flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleDK/issues) como foi (modelo do console, foto da última linha da tela e, se der, uma gravação).
 
 Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Oito Vozes*, de 2:15, gastando
 cerca de **10% do 68000**. Falta transformar isso em driver de jogo (FM, PSG, efeitos). O caminho está no fim.
