@@ -62,10 +62,27 @@ inicio:	move.w	#0x2700,%sr
 	bsr	som				| comeca com tres blocos de reserva
 	bsr	som
 	bsr	som
+	.ifdef	DMA				| teste: copia de video em todo quadro, como um jogo (sh compilar.sh DMA=7168)
+quadro:	btst	#3,1(%a5)
+	bne.s	quadro
+8:	btst	#3,1(%a5)			| comeca junto com o apagamento, e o som vem depois
+	beq.s	8b
+	move.w	#0x8154,(%a5)			| liga o DMA
+	move.w	#0x9300+((DMA/2)&0xFF),(%a5)	| tamanho em palavras
+	move.w	#0x9400+((DMA/2)>>8),(%a5)
+	move.w	#0x9500+((DADOS/2)&0xFF),(%a5)	| origem: a ROM, para disputar o barramento
+	move.w	#0x9600+(((DADOS/2)>>8)&0xFF),(%a5)
+	move.w	#0x9700+((DADOS/2)>>16),(%a5)
+	move.l	#0x60000080,-(%sp)		| VRAM 2000h
+	move.w	(%sp)+,(%a5)
+	move.w	(%sp)+,(%a5)			| a ultima metade sai da RAM
+	move.w	#0x8144,(%a5)
+	.else
 quadro:	btst	#3,1(%a5)			| (aqui iria o jogo) espera o quadro
 	beq.s	quadro
 8:	btst	#3,1(%a5)
 	bne.s	8b
+	.endif
 	move.l	#0xC0000000,(%a5)		| a faixa verde na tela mostra o tempo gasto
 	move.w	#0x00C0,0xC00000
 	bsr	som

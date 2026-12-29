@@ -120,6 +120,8 @@ In order. A step is only done when its test passes.
    *Done when:* it sounds the same as the emulator, with no new noise.
 2. **DMA at the same time.** Do 7 KB of DMA per frame. The 68000 is halted during DMA, so `som` must run outside of it.
    *Done when:* the DAC bytes are still identical.
+   *Measured in the emulator (Genesis Plus GX), not on the console yet:* with 7,168 bytes from ROM to VRAM in every vertical blank and `som` right after, 1,823,089 of
+   1,823,089 bytes at the DAC are the predicted ones, the longest gap is 1.86 samples and the jitter stays at 11.3%, as without DMA. Build it with `sh compilar.sh DMA=7168`.
 3. **FM.** Only the Z80 can write to the YM2612, because it keeps the DAC register selected. The 68000 puts (register, value) pairs in a
    queue in Z80 RAM, during the same stop used to copy the sound. The Z80 uses ~135 of its 269 cycles per sample, which leaves time for
    one write per sample, going back to register 2Ah afterwards.
@@ -290,6 +292,8 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
    *Pronto quando:* toca igual ao emulador, sem chiado novo.
 2. **DMA junto.** Fazer DMA de 7 KB por quadro. O 68000 fica parado no DMA, então `som` precisa rodar fora dele.
    *Pronto quando:* os bytes no DAC continuam idênticos.
+   *Medido no emulador (Genesis Plus GX), ainda não no console:* com 7.168 bytes da ROM para a VRAM em todo apagamento vertical e `som` logo depois, 1.823.089 de
+   1.823.089 bytes no DAC são os previstos, a maior pausa é de 1,86 amostra e o tremor continua em 11,3%, como sem DMA. Para compilar: `sh compilar.sh DMA=7168`.
 3. **FM.** Só o Z80 pode escrever no YM2612, porque ele deixa o registrador do DAC selecionado. O 68000 põe pares
    (registrador, valor) numa fila na RAM do Z80, na mesma parada em que copia o som. O Z80 usa ~135 dos 269 ciclos por amostra, e
    sobra tempo para uma escrita por amostra, voltando depois ao registrador 2Ah.
