@@ -1,0 +1,41 @@
+diff --git a/core/sound/psg.c b/core/sound/psg.c
+index 4718807..c22eb6f 100644
+--- a/core/sound/psg.c
++++ b/core/sound/psg.c
+@@ -223,8 +223,13 @@ int psg_context_load(uint8 *state)
+   return bufferptr;
+ }
+ 
++#include <stdio.h>
++#undef fprintf
++#undef FILE
++extern FILE* rglog; extern unsigned int rgframe;
+ void psg_write(unsigned int clocks, unsigned int data)
+ {
++  if (rglog) fprintf(rglog,"P %u %u %u\n",rgframe,clocks,data&255);
+   int index;
+ 
+   /* PSG chip synchronization */
+diff --git a/core/sound/sound.c b/core/sound/sound.c
+index b66d292..60b92c3 100644
+--- a/core/sound/sound.c
++++ b/core/sound/sound.c
+@@ -109,6 +109,10 @@ static void YM2612_Reset(unsigned int cycles)
+   fm_cycles_busy = 0;
+ }
+ 
++#include <stdio.h>
++#undef fprintf
++#undef FILE
++FILE* rglog=0; unsigned int rgframe=0;
+ static void YM2612_Write(unsigned int cycles, unsigned int a, unsigned int v)
+ {
+   /* detect DATA port write */
+@@ -125,6 +129,7 @@ static void YM2612_Write(unsigned int cycles, unsigned int a, unsigned int v)
+   }
+ 
+   /* write FM register */
++  if (rglog) fprintf(rglog,"Y %u %u %u %u\n",rgframe,cycles,a,v);
+   YM2612Write(a, v);
+ }
+ 

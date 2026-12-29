@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Compilador de prova: musica (lista de notas) + amostras -> dados.bin para a ROM de teste.
+uso: compilador.py song.txt dados.bin [mix.npy]
+Cada (amostra, nota, volume, voz) usada vira uma VARIANTE ja na taxa final, no volume final e com o deslocamento da voz."""
+import sys, os, struct, numpy as np
+from math import gcd
+from scipy.signal import resample_poly
+R, BLOCO, TIQ = 13317, 224, 6          # taxa do Timer A do YM2612 (53267/4); amostras por bloco; blocos por linha
+VOZES, CANAL0, LINHAS = 8, 6, 64
+S, A, N = {}, {}, []
+for l in open(sys.argv[1]):
+    q = l.split()
+    if not q: continue
+    if q[0] == 'SMP': S[int(q[1])] = (np.fromfile(os.path.join(os.path.dirname(sys.argv[1]), q[2]), np.int8).astype(np.float64) / 128, int(q[3]))
+    elif q[0] == 'AMI': A[int(q[1])] = int(q[3])
+    elif q[0] == 'LEN': TOT = int(q[1]) * int(q[2])
+    elif q[0] == 'N' and int(q[1]) >= CANAL0: N.append(tuple(map(int, q[1:7])))
+ganho = lambda c, v: v / 127 * .9 if c < 4 else .55 * 10 ** (-.1 * (15 - min(v, 15)))
+deg = lambda g: round(20 * np.log10(g + 1e-6) / 1.5) * 1.5      # volumes em degraus de 1,5 dB: menos variantes
+def som(i, n):
+    x, r = S[A[i]]; r = int(round(r * 2 ** ((n - 108) / 12))); g = gcd(R, r)
+    return resample_poly(x, R // g, r // g)
+# 1) eventos por linha; variante = (amostra, nota, volume, voz); guarda ate onde cada uma chega a tocar
+linhas = [{} for _ in range(TOT)]; dur = {}; cache = {}
+for c in range(VOZES):
+    ev = sorted((o * LINHAS + r, n, i, v) for cc, o, r, n, i, v in N if cc - CANAL0 == c)
+    ins, vol = None, 127 if c < 4 else 15
+    for k, (t, n, i, v) in enumerate(ev):
+        if v >= 0: vol = v
+        if i >= 0: ins = i
+        if n == -1: linhas[t][c] = None; continue
+        ch = (ins, n, deg(ganho(c, vol)), c); linhas[t][c] = ch
+        fim = next((e[0] for e in ev[k + 1:] if e[1] >= -1), TOT)
+        dur[ch] = max(dur.get(ch, 0), (fim - t) * TIQ)
+var = {}
+for (i, n, d, c), b in dur.items():
+    if (i, n) not in cache: cache[i, n] = som(i, n)
+    x = cache[i, n][:b * BLOCO] * 10 ** (d / 20); z = -(-len(x) // BLOCO) * BLOCO
+    var[i, n, d, c] = np.concatenate([x, np.zeros(z - len(x))])
+# 2) toca a musica inteira aqui: e assim que o compilador GARANTE que a soma nunca passa de 0..255
+mix = np.zeros((VOZES, TOT * TIQ * BLOCO))
+for c in range(VOZES):
+    ult = None
+    for t in range(TOT):
+        if c in linhas[t]: ult = (linhas[t][c], t)
+        if ult and ult[0]:
+            x = var[ult[0]]; a = (t - ult[1]) * TIQ * BLOCO; p = x[a:a + TIQ * BLOCO]; q = t * TIQ * BLOCO; mix[c, q:q + len(p)] = p
+neg = np.maximum(-mix.min(1), 1e-3); total = mix.sum(0); melhor = 0, None
+for livre in range(100, 200):          # quanto da faixa fica para o lado de baixo
+    d = np.maximum(1, np.floor(livre * neg / neg.sum())).astype(int); e = min(((d - .5) / neg).min(), (250 - d.sum()) / total.max())
+    if e > melhor[0]: melhor = e, d
+esc, desl = melhor
+b8 = {k: np.clip(np.round(x * esc + desl[k[3]]), 0, 255).astype(np.uint8) for k, x in var.items()}
+soma = np.zeros(mix.shape[1], int)
+for c in range(VOZES): soma += np.clip(np.round(mix[c] * esc + desl[c]), 0, 255).astype(int)
+assert soma.min() >= 0 and soma.max() <= 255, 'a soma estoura'
+# 3) grava: cabecalho, tabela de variantes, silencio de cada voz, linhas, sons
+BASE = 0x10000; ids = {k: i + 1 for i, k in enumerate(b8)}
+sil = b''.join(bytes([int(desl[c])]) * BLOCO for c in range(VOZES))
+lin = bytearray()
+for l in linhas:
+    lin += struct.pack('>H', sum(1 << c for c in l))
+    for c in sorted(l): lin += struct.pack('>H', ids[l[c]] if l[c] else 0)
+unic = {}; dados = bytearray(); tab = bytearray(8)
+o_tab = 16; o_sil = o_tab + 8 * (len(b8) + 1); o_lin = o_sil + len(sil); o_dad = (o_lin + len(lin) + 255) & ~255
+for k, x in b8.items():
+    s = x.tobytes()
+    if s not in unic: unic[s] = len(dados); dados += s
+    tab += struct.pack('>IHH', BASE + o_dad + unic[s], len(s) // BLOCO, 0)
+out = struct.pack('>IIHHI', BASE + o_sil, BASE + o_lin, TOT, len(b8), BASE + o_tab) + tab + sil + lin
+out += bytes(o_dad - len(out)) + dados; open(sys.argv[2], 'wb').write(out)
+sn = 10 * np.log10(total.var() / ((soma - soma.mean()) / esc - (total - total.mean())).var())
+print(f'{len(S)} amostras -> {len(b8)} variantes, {len(dados)/1024:.0f} KB de som, {len(lin)/1024:.1f} KB de notas; musica {mix.shape[1]/R:.1f} s')
+print(f'deslocamentos {desl.tolist()} (soma {desl.sum()}); mistura vai de {soma.min()} a {soma.max()}; sinal/ruido {sn:.1f} dB')
+if len(sys.argv) > 3: np.save(sys.argv[3], soma.astype(np.uint8))
