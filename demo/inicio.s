@@ -1,0 +1,378 @@
+| MegaSampleDK, demo: cabecalho, partida, interrupcoes e a rotina de som (8 amostras + FM)
+	.set	BUF,   0xFFFF8000		| bloco em montagem (224 bytes)
+	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, livre.w)
+	.set	POSI,  0xFFFF8140
+	.set	LINHA, 0xFFFF8144
+	.set	BLOC,  0xFFFF8146
+	.set	VEZ,   0xFFFF8148
+	.set	POSF,  0xFFFF814A		| ponteiro do FM.l
+	.set	PRONTO,0xFFFF8154		| aviso que o Z80 vai ler: escritas de FM + 1.b
+	.globl	msdk_evento, msdk_linha
+	.set	msdk_evento, 0xFFFF8150		| .w: notas deste bloco (bits 0-7 amostras, 8-12 FM); quem le zera
+	.set	msdk_linha,  0xFFFF8152		| .w: linha da musica (0 .. total-1)
+	.section .vetores,"ax"
+	.long	0x00FFFE00, inicio
+	.rept	26
+	.long	erro
+	.endr
+	.long	hint, erro, vint, erro
+	.rept	32
+	.long	erro
+	.endr
+	.ascii	"SEGA MEGA DRIVE "
+	.ascii	"(C)MSDK 2026.DEC"
+	.ascii	"OITO VOZES - MEGASAMPLEDK DEMO                  "
+	.ascii	"OITO VOZES - MEGASAMPLEDK DEMO                  "
+	.ascii	"GM 00000000-00"
+	.word	0
+	.ascii	"J               "
+	.long	0, 0x1FFFFF, 0xFF0000, 0xFFFFFF
+	.fill	64,1,32
+	.ascii	"JUE             "
+	.text
+erro:	bra	erro
+inicio:	move.w	#0x2700,%sr
+	move.b	0xA10001,%d0
+	andi.b	#15,%d0
+	beq.s	1f
+	move.l	#0x53454741,0xA14000
+1:	tst.w	0xC00004
+	lea	0xFF0000,%a0			| zera a RAM
+	move.w	#0x3F7F,%d0
+2:	clr.l	(%a0)+
+	dbra	%d0,2b
+	move.w	#0x100,0xA11200
+	move.w	#0x100,0xA11100
+4:	btst	#0,0xA11100
+	bne.s	4b
+	lea	0xA00000,%a1
+	move.w	#0x1FFF,%d0
+5:	move.b	#0,(%a1)+
+	dbra	%d0,5b
+	lea	z80,%a0
+	lea	0xA00000,%a1
+	move.w	#z80f-z80-1,%d0
+6:	move.b	(%a0)+,(%a1)+
+	dbra	%d0,6b
+	move.w	#0,0xA11200
+	moveq	#40,%d0
+7:	dbra	%d0,7b
+	move.w	#0,0xA11100
+	move.w	#0x100,0xA11200
+	jsr	main
+	bra	erro
+
+	.globl	hint_ptr
+hint:	move.l	%a0,-(%sp)			| uma cor de fundo a cada 8 linhas
+	movea.l	hint_ptr,%a0
+	move.l	#0xC0000000,0xC00004
+	move.w	(%a0)+,0xC00000
+	move.l	%a0,hint_ptr
+	movea.l	(%sp)+,%a0
+	rte
+vint:	movem.l	%d0-%d7/%a0-%a6,-(%sp)
+	jsr	quadro_vint
+	movem.l	(%sp)+,%d0-%d7/%a0-%a6
+	rte
+
+	.globl	msdk_comeca, msdk_som, limpa_fb
+msdk_comeca:
+	move.w	#0,(VEZ).w
+volta:	move.l	dados+4,(POSI).w
+	move.w	dados+8,(LINHA).w
+	move.w	#0,(BLOC).w
+	move.w	#-1,(msdk_linha).w
+	move.l	#fm,(POSF).w
+	lea	(VOZ).w,%a0
+	moveq	#7,%d0
+1:	clr.l	(%a0)+
+	clr.l	(%a0)+
+	dbra	%d0,1b
+	rts
+
+| ---- uma vez por quadro: se o Z80 liberou um bloco, prepara o proximo
+	.macro	PEGA				| para o Z80
+	move.w	#0x100,(%a6)
+9:	btst	#0,(%a6)
+	bne.s	9b
+	.endm
+	.macro	SOLTA
+	move.w	#0,(%a6)
+	.endm
+msdk_som:
+	movem.l	%d2-%d7/%a2-%a6,-(%sp)
+	lea	0xA11100,%a6
+	lea	0xA01F00,%a1
+	adda.w	(VEZ).w,%a1
+	PEGA
+	move.b	(%a1),%d0
+	SOLTA
+	tst.b	%d0
+	bne	sai
+| notas: a cada 6 blocos le uma linha
+	subq.w	#1,(BLOC).w
+	bpl	fmja
+	move.w	#5,(BLOC).w
+	subq.w	#1,(LINHA).w
+	bpl.s	2f
+	bsr	volta
+	move.w	#5,(BLOC).w
+	subq.w	#1,(LINHA).w
+2:	addq.w	#1,(msdk_linha).w
+	movea.l	(POSI).w,%a0
+	movea.l	dados+12,%a2
+	lea	(VOZ).w,%a1
+	move.w	(%a0)+,%d1
+	or.w	%d1,(msdk_evento).w
+	moveq	#7,%d2
+3:	lsr.w	#1,%d1
+	bcc.s	4f
+	move.w	(%a0)+,%d0
+	lsl.w	#3,%d0
+	move.l	0(%a2,%d0.w),(%a1)
+	move.w	4(%a2,%d0.w),4(%a1)
+4:	addq.l	#8,%a1
+	dbra	%d2,3b
+	move.l	%a0,(POSI).w
+| ---- o FM deste bloco vai para a lista dele, ate 8 escritas por parada do Z80, com um respiro entre as paradas
+fmja:	movea.l	(POSF).w,%a0
+	moveq	#0,%d1
+	move.b	(%a0)+,%d1
+	move.b	%d1,(PRONTO).w
+	addq.b	#1,(PRONTO).w
+	moveq	#0,%d0
+	move.b	(%a0)+,%d0
+	lsl.w	#8,%d0
+	or.w	%d0,(msdk_evento).w
+	move.w	(VEZ).w,%d0
+	mulu.w	#0x300,%d0
+	lea	0xA00A00,%a1
+	adda.w	%d0,%a1
+1:	tst.w	%d1
+	beq.s	4f
+	moveq	#8,%d2
+	cmp.w	%d2,%d1
+	bcc.s	2f
+	move.w	%d1,%d2
+2:	sub.w	%d2,%d1
+	subq.w	#1,%d2
+	PEGA
+3:	move.b	(%a0)+,(%a1)+
+	move.b	(%a0)+,(%a1)+
+	move.b	(%a0)+,(%a1)+
+	dbra	%d2,3b
+	SOLTA
+	tst.w	%d1
+	beq.s	4f
+	moveq	#50,%d0
+5:	dbra	%d0,5b
+	bra.s	1b
+4:	move.l	%a0,(POSF).w
+vozes:	lea	(VOZ).w,%a4
+	movea.l	dados,%a3
+	lea	-32(%sp),%sp
+	movea.l	%sp,%a2
+	moveq	#7,%d2
+1:	move.l	%a3,%d0
+	tst.w	4(%a4)
+	beq.s	2f
+	subq.w	#1,4(%a4)
+	move.l	(%a4),%d0
+	addi.l	#224,(%a4)
+2:	move.l	%d0,(%a2)+
+	lea	224(%a3),%a3
+	addq.l	#8,%a4
+	dbra	%d2,1b
+| ---- a soma: 4 amostras por instrucao
+	.set	k,0
+	movem.l	(%sp)+,%a0-%a3
+	.rept	56
+	move.l	(%a0)+,%d0
+	add.l	(%a1)+,%d0
+	add.l	(%a2)+,%d0
+	add.l	(%a3)+,%d0
+	move.l	%d0,(BUF+k).w
+	.set	k,k+4
+	.endr
+	movem.l	(%sp)+,%a0-%a3
+	lea	0xA01600,%a4
+	move.w	(VEZ).w,%d0
+	moveq	#1,%d1
+	and.w	%d0,%d1
+	adda.w	%d1,%a4
+	andi.w	#2,%d0
+	lsl.w	#8,%d0
+	adda.w	%d0,%a4
+	.set	k,0
+	.rept	7
+	.set	j,k
+	.rept	8
+	move.l	(%a0)+,%d0
+	add.l	(%a1)+,%d0
+	add.l	(%a2)+,%d0
+	add.l	(%a3)+,%d0
+	add.l	%d0,(BUF+j).w
+	.set	j,j+4
+	.endr
+	PEGA
+	.rept	8
+	move.l	(BUF+k).w,%d0
+	movep.l	%d0,k*2(%a4)
+	.set	k,k+4
+	.endr
+	.if	k == 224			| na ultima parada, avisa que o bloco esta pronto
+	lea	0xA01F00,%a1
+	adda.w	(VEZ).w,%a1
+	move.b	(PRONTO).w,(%a1)
+	.endif
+	SOLTA
+	.endr
+	addq.w	#1,(VEZ).w
+	andi.w	#3,(VEZ).w
+sai:	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	rts
+
+| apaga os 3840 bytes do quadro 3D, do fim para o comeco
+limpa_fb:
+	move.l	4(%sp),%d0
+	movem.l	%d2-%d7/%a2-%a6,-(%sp)
+	movea.l	%d0,%a6
+	lea	3840(%a6),%a6
+	moveq	#0,%d0
+	move.l	%d0,%d1
+	move.l	%d0,%d2
+	move.l	%d0,%d3
+	move.l	%d0,%d4
+	move.l	%d0,%d5
+	move.l	%d0,%d6
+	movea.l	%d0,%a0
+	movea.l	%d0,%a1
+	movea.l	%d0,%a2
+	movea.l	%d0,%a3
+	movea.l	%d0,%a4
+	.rept	80
+	movem.l	%d0-%d6/%a0-%a4,-(%a6)
+	.endr
+	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	rts
+| ---- contas de 32 bits que o compilador C pede (a libgcc instalada e de 68020)
+	.globl	__mulsi3, __udivsi3, __umodsi3
+__mulsi3:
+	move.w	4(%sp),%d0
+	mulu.w	10(%sp),%d0
+	move.w	6(%sp),%d1
+	mulu.w	8(%sp),%d1
+	add.w	%d1,%d0
+	swap	%d0
+	clr.w	%d0
+	move.w	6(%sp),%d1
+	mulu.w	10(%sp),%d1
+	add.l	%d1,%d0
+	rts
+__udivsi3:					| divisor de ate 16 bits
+	move.l	%d2,-(%sp)
+	move.w	14(%sp),%d1
+	moveq	#0,%d0
+	move.w	8(%sp),%d0
+	divu.w	%d1,%d0
+	move.l	%d0,%d2
+	swap	%d0
+	move.w	10(%sp),%d2
+	divu.w	%d1,%d2
+	move.w	%d2,%d0
+	move.l	(%sp)+,%d2
+	rts
+__umodsi3:
+	move.w	10(%sp),%d1
+	moveq	#0,%d0
+	move.w	4(%sp),%d0
+	divu.w	%d1,%d0
+	move.w	6(%sp),%d0
+	divu.w	%d1,%d0
+	clr.w	%d0
+	swap	%d0
+	rts
+| ---- 3D: uma borda. aresta(destino, x em 16.16, passo em 16.16, linhas)
+	.globl	aresta, pinta
+aresta:	movea.l	4(%sp),%a0
+	movem.l	8(%sp),%d0-%d1
+	move.w	18(%sp),%a1			| linhas, em pares
+	move.l	%d2,-(%sp)
+	move.w	%a1,%d2
+	lsr.w	#1,%d2
+	bcc.s	2f
+	swap	%d0
+	move.w	%d0,(%a0)+
+	swap	%d0
+	add.l	%d1,%d0
+	bra.s	2f
+1:	swap	%d0
+	move.w	%d0,(%a0)+
+	swap	%d0
+	add.l	%d1,%d0
+	swap	%d0
+	move.w	%d0,(%a0)+
+	swap	%d0
+	add.l	%d1,%d0
+2:	dbra	%d2,1b
+	move.l	(%sp)+,%d2
+	rts
+| ---- 3D: pinta entre as bordas. pinta(primeira linha, esquerda, direita, linhas, cor em 32 bits)
+| tabelas de 8 bytes por x: t_esq = mascara.l, coluna em bytes.w; t_dir = o mesmo para x-1
+	.set	COL, 80*4
+pinta:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
+	movem.l	48(%sp),%a0-%a2			| linha, esquerda, direita
+	move.w	62(%sp),%d6
+	move.l	64(%sp),%d7
+	lea	t_esq,%a4
+	lea	t_dir,%a5
+	subq.w	#1,%d6
+	bmi	9f
+1:	move.w	(%a1)+,%d0
+	move.w	(%a2)+,%d1
+	cmp.w	%d0,%d1
+	ble	8f
+	lsl.w	#3,%d0
+	lsl.w	#3,%d1
+	move.l	0(%a4,%d0.w),%d2
+	move.w	4(%a4,%d0.w),%d4
+	lea	0(%a0,%d4.w),%a3
+	move.l	0(%a5,%d1.w),%d3
+	move.w	4(%a5,%d1.w),%d5
+	sub.w	%d4,%d5
+	beq.s	7f
+	move.l	(%a3),%d4
+	eor.l	%d7,%d4
+	and.l	%d2,%d4
+	eor.l	%d4,(%a3)
+	lea	0(%a3,%d5.w),%a6		| ultima coluna
+	lea	COL(%a3),%a3
+	cmpa.l	%a6,%a3
+	beq.s	3f
+2:	move.l	%d7,(%a3)
+	lea	COL(%a3),%a3
+	cmpa.l	%a6,%a3
+	bne.s	2b
+3:	move.l	(%a3),%d4
+	eor.l	%d7,%d4
+	and.l	%d3,%d4
+	eor.l	%d4,(%a3)
+8:	addq.l	#4,%a0
+	dbra	%d6,1b
+9:	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	rts
+7:	and.l	%d3,%d2				| comeca e acaba na mesma coluna
+	move.l	(%a3),%d4
+	eor.l	%d7,%d4
+	and.l	%d2,%d4
+	eor.l	%d4,(%a3)
+	addq.l	#4,%a0
+	dbra	%d6,1b
+	bra.s	9b
+	.section .rodata
+z80:	.incbin	"zf.bin"
+z80f:	.even
+fm:	.incbin	"fm.bin"
+	.even
+	.section .dados,"a"
+dados:	.incbin	"dados-demo.bin"

@@ -112,6 +112,26 @@ spent on sound.
 `N channel pattern row note instrument volume` (channels 6 to 13; note 108 = original rate, −1 = stop; volume 0–127 on the first four
 and 0–15 on the others).
 
+## The demo: sound and video at the same time
+
+`demo/` is a small demoscene production with the full *Oito Vozes*: the 8 sample voices **plus the 5 FM channels**, with a video load
+similar to a game. `sh compilar-demo.sh` creates `saida/megasampledk-demo.bin` (it also needs `gcc-m68k-linux-gnu` and Pillow).
+
+Filled 3D objects, a tunnel, a road with per-line scrolling, up to 66 sprites, colour changes by line interrupt and up to 4.7 KB of DMA
+per frame. The bottom line is a live meter: % of the frame used by sound and by video, DMA per frame and lost frames.
+
+| Measured in Genesis Plus GX, over the whole song and its loop | |
+|---|---|
+| Sound: 8 samples + FM, in the video interrupt | ~10 to 13% of the frame |
+| Sound + video in the heaviest scenes | ~71 to 74% of the frame on average |
+| Lost frames | 13 in 8,600, 8 of them on scene changes |
+| DAC bytes identical to the prediction | 1,903,985 of 1,903,985 |
+| FM writes in the right order and block | 29,408 of 29,408 |
+| Gaps longer than 2 samples | 19 in 1.9 million; the longest is 2.6 samples |
+
+The screen runs at 60 frames per second. The 3D object uses only the time left in each frame, so it updates 20 to 25 times per second.
+FM goes to the Z80 together with each sound block, at most one write per sample, so samples and FM never drift apart.
+
 ## What is missing to become a game driver
 
 In order. A step is only done when its test passes.
@@ -120,10 +140,12 @@ In order. A step is only done when its test passes.
    *Done when:* it sounds the same as the emulator, with no new noise.
 2. **DMA at the same time.** Do 7 KB of DMA per frame. The 68000 is halted during DMA, so `som` must run outside of it.
    *Done when:* the DAC bytes are still identical.
+   *Status:* works in the demo with up to 4.7 KB per frame, in the emulator. 7 KB per frame and the console are still to be tested.
 3. **FM.** Only the Z80 can write to the YM2612, because it keeps the DAC register selected. The 68000 puts (register, value) pairs in a
    queue in Z80 RAM, during the same stop used to copy the sound. The Z80 uses ~135 of its 269 cycles per sample, which leaves time for
    one write per sample, going back to register 2Ah afterwards.
    *Done when:* 5 FM channels play along and the jitter does not increase.
+   *Status:* works in the demo, in the emulator (`demo/z80.asm`, `demo/inicio.s`). Console still to be tested.
 4. **PSG.** The 68000 writes directly to `C00011`. The PSG is **free**: all 8 voices come out of the DAC.
 5. **Game sound effects.** Reserve one or two voices. The compiler treats each effect as a variant and sets aside its share of the
    0 to 255 range, so any effect can start at any time without overflowing.
@@ -161,6 +183,7 @@ A project by Luciano Niemann ([LucNiemann](https://github.com/LucNiemann), Regis
 [SGDK / XGM2](https://github.com/Stephane-D/SGDK) by Stephane Dallongeville;
 [MDSDRV](https://github.com/superctr/MDSDRV) by superctr;
 [Mega PCM 2](https://github.com/vladikcomper/MegaPCM) by Vladikcomper.
+The demo's small font is [font8x8](https://github.com/dhepper/font8x8), public domain.
 
 ## License
 
@@ -282,6 +305,26 @@ Formato de `musica.txt`: `SMP id arquivo taxa ...` (8 bits com sinal), `AMI id n
 `N canal padrão linha nota instrumento volume` (canais 6 a 13; nota 108 = taxa original, −1 = para; volume 0–127 nos quatro
 primeiros e 0–15 nos outros).
 
+## A demo: som e vídeo ao mesmo tempo
+
+`demo/` é uma pequena demoscene com a *Oito Vozes* completa: as 8 vozes de amostra **mais os 5 canais de FM**, com uma carga de vídeo
+parecida com a de um jogo. `sh compilar-demo.sh` gera `saida/megasampledk-demo.bin` (precisa também de `gcc-m68k-linux-gnu` e Pillow).
+
+Objetos 3D cheios, túnel, estrada com deslocamento por linha, até 66 sprites, troca de cor por interrupção de linha e até 4,7 KB de DMA
+por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e com vídeo, DMA por quadro e quadros perdidos.
+
+| Medido no Genesis Plus GX, na música inteira e na volta dela | |
+|---|---|
+| Som: 8 amostras + FM, na interrupção de vídeo | ~10 a 13% do quadro |
+| Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média |
+| Quadros perdidos | 13 em 8.600, 8 deles nas trocas de cena |
+| Bytes no DAC iguais aos previstos | 1.903.985 de 1.903.985 |
+| Escritas de FM na ordem e no bloco certos | 29.408 de 29.408 |
+| Pausas maiores que 2 amostras | 19 em 1,9 milhão; a maior tem 2,6 amostras |
+
+A tela anda a 60 quadros por segundo. O objeto 3D usa só o tempo que sobra em cada quadro, então ele se atualiza de 20 a 25 vezes por
+segundo. O FM vai para o Z80 junto com cada bloco de som, no máximo uma escrita por amostra: amostras e FM nunca saem de sincronia.
+
 ## O que falta para virar driver de jogo
 
 Na ordem. Cada etapa só fecha com o teste dela passando.
@@ -290,10 +333,12 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
    *Pronto quando:* toca igual ao emulador, sem chiado novo.
 2. **DMA junto.** Fazer DMA de 7 KB por quadro. O 68000 fica parado no DMA, então `som` precisa rodar fora dele.
    *Pronto quando:* os bytes no DAC continuam idênticos.
+   *Situação:* funciona na demo com até 4,7 KB por quadro, no emulador. Falta testar 7 KB por quadro e o console.
 3. **FM.** Só o Z80 pode escrever no YM2612, porque ele deixa o registrador do DAC selecionado. O 68000 põe pares
    (registrador, valor) numa fila na RAM do Z80, na mesma parada em que copia o som. O Z80 usa ~135 dos 269 ciclos por amostra, e
    sobra tempo para uma escrita por amostra, voltando depois ao registrador 2Ah.
    *Pronto quando:* 5 canais de FM tocam junto e o tremor do ritmo não aumenta.
+   *Situação:* funciona na demo, no emulador (`demo/z80.asm`, `demo/inicio.s`). Falta testar no console.
 4. **PSG.** O 68000 escreve direto em `C00011`. O PSG fica **livre**: as 8 vozes saem todas pelo DAC.
 5. **Efeitos do jogo.** Reservar uma ou duas vozes. O compilador trata cada efeito como uma variante e separa a faixa dela na conta
    de 0 a 255. Assim qualquer efeito pode entrar a qualquer hora sem estourar.
@@ -330,6 +375,7 @@ Projeto de Luciano Niemann ([LucNiemann](https://github.com/LucNiemann), Registr
 [SGDK / XGM2](https://github.com/Stephane-D/SGDK), de Stephane Dallongeville;
 [MDSDRV](https://github.com/superctr/MDSDRV), de superctr;
 [Mega PCM 2](https://github.com/vladikcomper/MegaPCM), de Vladikcomper.
+A letra pequena da demo é a [font8x8](https://github.com/dhepper/font8x8), de domínio público.
 
 ## Licença
 

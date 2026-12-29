@@ -15,7 +15,8 @@ for l in open(sys.argv[1]):
     elif q[0] == 'AMI': A[int(q[1])] = int(q[3])
     elif q[0] == 'LEN': TOT = int(q[1]) * int(q[2])
     elif q[0] == 'N' and int(q[1]) >= CANAL0: N.append(tuple(map(int, q[1:7])))
-ganho = lambda c, v: v / 127 * .9 if c < 4 else .55 * 10 ** (-.1 * (15 - min(v, 15)))
+GP, GS = (float(x) for x in os.environ.get('GANHOS', '.9,.55').split(','))      # volume das vozes 0-3 e das 4-7
+ganho = lambda c, v: v / 127 * GP if c < 4 else GS * 10 ** (-.1 * (15 - min(v, 15)))
 deg = lambda g: round(20 * np.log10(g + 1e-6) / 1.5) * 1.5      # volumes em degraus de 1,5 dB: menos variantes
 def som(i, n):
     x, r = S[A[i]]; r = int(round(r * 2 ** ((n - 108) / 12))); g = gcd(R, r)
@@ -55,7 +56,7 @@ soma = np.zeros(mix.shape[1], int)
 for c in range(VOZES): soma += np.clip(np.round(mix[c] * esc + desl[c]), 0, 255).astype(int)
 assert soma.min() >= 0 and soma.max() <= 255, 'a soma estoura'
 # 3) grava: cabecalho, tabela de variantes, silencio de cada voz, linhas, sons
-BASE = 0x10000; ids = {k: i + 1 for i, k in enumerate(b8)}
+BASE = int(os.environ.get('BASE', '0x10000'), 0); ids = {k: i + 1 for i, k in enumerate(b8)}
 sil = b''.join(bytes([int(desl[c])]) * BLOCO for c in range(VOZES))
 lin = bytearray()
 for l in linhas:
@@ -71,5 +72,6 @@ out = struct.pack('>IIHHI', BASE + o_sil, BASE + o_lin, TOT, len(b8), BASE + o_t
 out += bytes(o_dad - len(out)) + dados; open(sys.argv[2], 'wb').write(out)
 sn = 10 * np.log10(total.var() / ((soma - soma.mean()) / esc - (total - total.mean())).var())
 print(f'{len(S)} amostras -> {len(b8)} variantes, {len(dados)/1024:.0f} KB de som, {len(lin)/1024:.1f} KB de notas; musica {mix.shape[1]/R:.1f} s')
+print(f'escala {esc:.2f} (127 = amostra inteira no DAC)')
 print(f'deslocamentos {desl.tolist()} (soma {desl.sum()}); mistura vai de {soma.min()} a {soma.max()}; sinal/ruido {sn:.1f} dB')
 if len(sys.argv) > 3: np.save(sys.argv[3], soma.astype(np.uint8))

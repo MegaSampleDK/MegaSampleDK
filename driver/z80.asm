@@ -9,6 +9,10 @@
         ld (hl),2bh             ; DAC ligado
         ld a,80h
         ld (4001h),a
+        ld a,0b6h               ; som nos dois lados (canal 6, o do DAC)
+        ld (4002h),a
+        ld a,0c0h
+        ld (4003h),a
         ld (hl),24h             ; Timer A = 1020
         ld a,0ffh
         ld (4001h),a
