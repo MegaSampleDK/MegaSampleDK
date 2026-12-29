@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Ajusta o volume do FM ao das amostras. uso: fm.py musica-fm.bin saida.bin escala
-A mistura das 8 vozes foi reduzida para caber em 0..255 (escala/127); o FM desce o mesmo tanto nos operadores que soam."""
+"""Ajusta o volume do FM ao das amostras. uso: fm.py musica-fm.bin saida.bin escala ajuste
+A mistura das 8 vozes foi reduzida para caber em 0..255 (escala/127); o FM desce o mesmo tanto nos operadores que soam,
+mais o ajuste em dB (medido no BlastEm contra o projeto original da musica)."""
 import sys, math
-d = open(sys.argv[1], 'rb').read(); mais = round(-20 * math.log10(float(sys.argv[3]) / 127) / .75)
+d = open(sys.argv[1], 'rb').read(); mais = round((-20 * math.log10(float(sys.argv[3]) / 127) + float(sys.argv[4])) / .75)
 SOAM = [(3,), (3,), (3,), (3,), (1, 3), (1, 2, 3), (1, 2, 3), (0, 1, 2, 3)]      # por algoritmo, na ordem dos operadores 1..4
 OP = {0: 0, 8: 1, 4: 2, 12: 3}                                                  # registrador 40+x -> operador
 alg = {}; tl = {}; o = bytearray(); p = 0; W = []

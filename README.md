@@ -129,6 +129,10 @@ per frame. The bottom line is a live meter: % of the frame used by sound and by 
 | FM writes in the right order and block | 29,408 of 29,408 |
 | Gaps longer than 2 samples | 19 in 1.9 million; the longest is 2.6 samples |
 
+Checked again in BlastEm, which is stricter about timing: 1,904,670 of 1,904,670 DAC bytes and 29,408 of 29,408 FM writes identical in
+the demo, and 1,996,867 of 1,996,867 DAC bytes in the proof ROM. The balance between FM and samples is within 0 to 1.1 dB of the original
+Furnace project (60 Hz to 2.5 kHz). Above ~5 kHz the samples are duller than in the project, because of the 13.3 kHz rate.
+
 The screen runs at 60 frames per second. The 3D object uses only the time left in each frame, so it updates 20 to 25 times per second.
 FM goes to the Z80 together with each sound block, at most one write per sample, so samples and FM never drift apart.
 
@@ -321,6 +325,10 @@ por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e c
 | Bytes no DAC iguais aos previstos | 1.903.985 de 1.903.985 |
 | Escritas de FM na ordem e no bloco certos | 29.408 de 29.408 |
 | Pausas maiores que 2 amostras | 19 em 1,9 milhão; a maior tem 2,6 amostras |
+
+Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.904.670 de 1.904.670 bytes no DAC e 29.408 de 29.408 escritas de FM
+iguais na demo, e 1.996.867 de 1.996.867 bytes no DAC na ROM de prova. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
+original do Furnace (60 Hz a 2,5 kHz). Acima de ~5 kHz as amostras são mais abafadas que no projeto, por causa da taxa de 13,3 kHz.
 
 A tela anda a 60 quadros por segundo. O objeto 3D usa só o tempo que sobra em cada quadro, então ele se atualiza de 20 a 25 vezes por
 segundo. O FM vai para o Z80 junto com cada bloco de som, no máximo uma escrita por amostra: amostras e FM nunca saem de sincronia.
