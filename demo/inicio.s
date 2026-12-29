@@ -1,15 +1,19 @@
 | MegaSampleDK, demo: cabecalho, partida, interrupcoes e a rotina de som (8 amostras + FM)
+	.include "fm.inc"
 	.set	BUF,   0xFFFF8000		| bloco em montagem (224 bytes)
-	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, livre.w)
+	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, proximo trecho.w)
 	.set	POSI,  0xFFFF8140
 	.set	LINHA, 0xFFFF8144
 	.set	BLOC,  0xFFFF8146
 	.set	VEZ,   0xFFFF8148
 	.set	POSF,  0xFFFF814A		| ponteiro do FM.l
+	.set	TRECHO,0xFFFF8160		| proximo trecho do FM.l
+	.set	FALTAM,0xFFFF8164		| tiques que faltam neste trecho.w
+	.set	VAZIOS,0xFFFF8166		| blocos sem FM que faltam.w
+	.set	ESCR,  0xFFFF8180		| as escritas de FM deste bloco, prontas para o Z80 (ate 125 x 3 bytes)
 	.set	PRONTO,0xFFFF8154		| aviso que o Z80 vai ler: escritas de FM + 1.b
 	.set	MUDOF, 0xFFFF8158		| msdk_mudo que o FM ja obedeceu.w
-	.set	PANS,  0xFFFF815A		| lado de cada canal de FM que a musica pediu (5 bytes)
-	.set	EXTRA, 0xFFFF8160		| 5 escritas de FM: liga ou cala os canais
+	.set	PANS,  0xFFFF815A		| lado de cada canal de FM que a musica pediu (6 bytes; o ultimo e do canal 6, que e o DAC)
 	.globl	msdk_evento, msdk_linha, msdk_mudo
 	.set	msdk_mudo,   0xFFFF8156		| .w: canais calados (bits 0-7 amostras, 8-12 FM); vale ate alguem mudar, a volta da musica nao mexe
 	.set	msdk_evento, 0xFFFF8150		| .w: notas deste bloco (bits 0-7 amostras, 8-12 FM); quem le zera
@@ -90,7 +94,9 @@ volta:	move.l	dados+4,(POSI).w
 	move.w	dados+8,(LINHA).w
 	move.w	#0,(BLOC).w
 	move.w	#-1,(msdk_linha).w
-	move.l	#fm,(POSF).w
+	move.l	#fm+FM_TRECHOS,(TRECHO).w
+	clr.w	(FALTAM).w
+	clr.w	(VAZIOS).w
 	lea	(VOZ).w,%a0
 	moveq	#7,%d0
 1:	clr.l	(%a0)+
@@ -138,82 +144,92 @@ msdk_som:
 	move.w	(%a0)+,%d0
 	lsl.w	#3,%d0
 	move.l	0(%a2,%d0.w),(%a1)
-	move.w	4(%a2,%d0.w),4(%a1)
+	move.l	4(%a2,%d0.w),4(%a1)		| blocos.w e proximo trecho.w
 4:	addq.l	#8,%a1
 	dbra	%d2,3b
 	move.l	%a0,(POSI).w
-| ---- o FM deste bloco vai para a lista dele, ate 8 escritas por parada do Z80, com um respiro entre as paradas
-fmja:	movea.l	(POSF).w,%a0
-	moveq	#0,%d1
+| ---- o FM deste bloco. fm.py guarda cada tique uma vez: a musica e uma lista de trechos (posicao, tiques) que apontam para eles.
+| tique: 128+n = n+1 blocos sem FM; senao n escritas, eventos e n x (numero do registrador, valor)
+fmja:	moveq	#0,%d0				| eventos
+	moveq	#0,%d1				| escritas
+	moveq	#0,%d5				| mexer nos lados?
+	lea	(ESCR).w,%a1
+	move.w	(msdk_mudo).w,%d3
+	tst.w	(VAZIOS).w
+	beq.s	1f
+	subq.w	#1,(VAZIOS).w
+	bra	3f
+1:	tst.w	(FALTAM).w
+	bne.s	2f
+	movea.l	(TRECHO).w,%a0
+	lea	fm+FM_TIQUES,%a2
+	moveq	#0,%d2
+	move.w	(%a0)+,%d2
+	adda.l	%d2,%a2
+	move.l	%a2,(POSF).w
+	move.w	(%a0)+,(FALTAM).w
+	move.l	%a0,(TRECHO).w
+2:	subq.w	#1,(FALTAM).w
+	movea.l	(POSF).w,%a0
 	move.b	(%a0)+,%d1
-	move.b	%d1,(PRONTO).w
-	addq.b	#1,(PRONTO).w
-	moveq	#0,%d0
-	move.b	(%a0)+,%d0
-	move.w	%d0,%d4				| bit 7: este bloco muda o lado (B4..B6) de algum canal
-	andi.w	#0x1F,%d0
+	bpl.s	4f
+	andi.w	#0x7F,%d1
+	move.w	%d1,(VAZIOS).w
+	moveq	#0,%d1
+	bra.s	6f
+4:	move.b	(%a0)+,%d0
 	lsl.w	#8,%d0
 	or.w	%d0,(msdk_evento).w
-| canal de FM calado = som em nenhum dos lados: ele continua andando, e volta no ponto certo
-	move.w	(msdk_mudo).w,%d3
-	moveq	#0,%d5				| d5 = ha escritas extras?
-	tst.b	%d4
-	bpl.s	3f
-	movea.l	%a0,%a1				| guarda o lado que a musica pediu
+	lea	fm,%a2				| tabela: porta, registrador. os numeros 0..5 sao os B4..B6 (lado de cada canal)
+	lea	(PANS).w,%a3
 	move.w	%d1,%d2
-	bra.s	2f
-1:	move.b	(%a1)+,%d0			| porta 0/2, registrador, valor
-	move.b	(%a1)+,%d5
-	move.b	(%a1)+,%d6
-	subi.b	#0xB4,%d5
-	cmpi.b	#2,%d5
-	bhi.s	2f
-	andi.w	#2,%d0
-	beq.s	4f
-	addq.b	#3,%d5
-4:	andi.w	#7,%d5
-	lea	(PANS).w,%a2
-	move.b	%d6,0(%a2,%d5.w)
-2:	dbra	%d2,1b
-	moveq	#0,%d5
-	move.w	%d3,%d0
-	andi.w	#0x1F00,%d0
-	bne.s	5f
+	bra.s	5f
+7:	moveq	#0,%d0
+	move.b	(%a0)+,%d0
+	move.b	(%a0)+,%d6
+	cmpi.w	#5,%d0
+	bhi.s	8f
+	move.b	%d6,0(%a3,%d0.w)		| guarda o lado que a musica pediu
+	moveq	#1,%d5
+8:	add.w	%d0,%d0
+	move.b	0(%a2,%d0.w),(%a1)+
+	move.b	1(%a2,%d0.w),(%a1)+
+	move.b	%d6,(%a1)+
+5:	dbra	%d2,7b
+6:	move.l	%a0,(POSF).w
+| canal de FM calado = som em nenhum dos lados: ele continua andando, e volta no ponto certo
 3:	move.w	(MUDOF).w,%d0
-	eor.w	%d3,%d0
-	andi.w	#0x1F00,%d0
-	beq.s	7f
-5:	lea	(PANS).w,%a1
-	lea	(EXTRA).w,%a2
+	eor.w	%d3,%d0				| mudou agora?
+	tst.w	%d5
+	beq.s	1f
+	or.w	%d3,%d0				| ou a musica mexeu no lado com algum canal calado
+1:	andi.w	#0x1F00,%d0
+	beq.s	3f
+	lea	fm,%a2
+	lea	(PANS).w,%a3
 	move.w	%d3,%d0
 	lsr.w	#8,%d0
-	move.l	#0x0000B400,%d5			| porta << 16 | registrador << 8
 	moveq	#4,%d2
-1:	swap	%d5
-	move.b	%d5,(%a2)+
-	swap	%d5
-	move.w	%d5,%d6
-	lsr.w	#8,%d6
-	move.b	%d6,(%a2)+
-	move.b	(%a1)+,%d6
+1:	move.b	(%a2)+,(%a1)+
+	move.b	(%a2)+,(%a1)+
+	move.b	(%a3)+,%d6
 	lsr.w	#1,%d0
 	bcc.s	2f
 	moveq	#0,%d6
-2:	move.b	%d6,(%a2)+
-	addi.w	#0x0100,%d5
-	cmpi.w	#0xB700,%d5
-	bne.s	6f
-	move.l	#0x0002B400,%d5
-6:	dbra	%d2,1b
-	addq.b	#5,(PRONTO).w
-	moveq	#1,%d5
-7:	move.w	%d3,(MUDOF).w
+2:	move.b	%d6,(%a1)+
+	dbra	%d2,1b
+	addq.w	#5,%d1
+3:	move.w	%d3,(MUDOF).w
+	move.b	%d1,(PRONTO).w
+	addq.b	#1,(PRONTO).w
+| vai para a lista do bloco, ate 8 escritas por parada do Z80, com um respiro entre as paradas
+	lea	(ESCR).w,%a0
 	move.w	(VEZ).w,%d0
 	mulu.w	#0x300,%d0
 	lea	0xA00A00,%a1
 	adda.w	%d0,%a1
 1:	tst.w	%d1
-	beq.s	4f
+	beq.s	vozes
 	moveq	#8,%d2
 	cmp.w	%d2,%d1
 	bcc.s	2f
@@ -227,30 +243,24 @@ fmja:	movea.l	(POSF).w,%a0
 	dbra	%d2,3b
 	SOLTA
 	tst.w	%d1
-	beq.s	4f
+	beq.s	vozes
 	moveq	#50,%d0
 5:	dbra	%d0,5b
 	bra.s	1b
-4:	move.l	%a0,(POSF).w
-	tst.w	%d5
-	beq.s	vozes
-	lea	(EXTRA).w,%a0
-	moveq	#14,%d2
-	moveq	#50,%d0
-6:	dbra	%d0,6b
-	PEGA
-7:	move.b	(%a0)+,(%a1)+
-	dbra	%d2,7b
-	SOLTA
 vozes:	lea	(VOZ).w,%a4
 	movea.l	dados,%a3
+	movea.l	dados+12,%a5
 	lea	-32(%sp),%sp
 	movea.l	%sp,%a2
 	moveq	#7,%d2
 1:	move.l	%a3,%d0
 	tst.w	4(%a4)
+	bne.s	5f
+	move.w	6(%a4),%d1			| acabou o trecho: o som continua em outro? (0 = nao)
 	beq.s	2f
-	subq.w	#1,4(%a4)
+	move.l	0(%a5,%d1.w),(%a4)
+	move.l	4(%a5,%d1.w),4(%a4)
+5:	subq.w	#1,4(%a4)
 	move.l	(%a4),%d0
 	addi.l	#224,(%a4)
 2:	lsr.w	#1,%d3				| calada: soma o silencio dela, mas o ponteiro ja andou
@@ -449,7 +459,7 @@ pinta:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	.section .rodata
 z80:	.incbin	"zf.bin"
 z80f:	.even
-fm:	.incbin	"fm.bin"
+fm:	.incbin	"fm-rom.bin"
 	.even
 	.section .dados,"a"
 dados:	.incbin	"dados-demo.bin"

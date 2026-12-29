@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Desenha tudo o que a demo mostra e grava saida/graficos.s (dados) e saida/graficos.h. uso: graficos.py pasta"""
-import sys, re, math, numpy as np
+import sys, re, math, struct, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 S = sys.argv[1]; asm = ['\t.section .rodata']; hdr = []
 def cor(r, g, b):       # 0..255 -> 0000BBB0GGG0RRR0
@@ -10,6 +10,40 @@ def words(nome, v):
     asm.extend(['\t.even', f'\t.globl {nome}', f'{nome}:']); v = [int(x) & 0xffff for x in v]
     for i in range(0, len(v), 16): asm.append('\t.word ' + ','.join(map(str, v[i:i + 16])))
     hdr.append(f'extern const unsigned short {nome}[{len(v)}];')
+def compacta(b):         # LZSS: byte de 8 sinais (1 = copia: 12 bits de distancia-1, 4 de tamanho-3); escolhe o caminho mais curto
+    n = len(b); jan = {}; cop = [(0, 0)] * n
+    for i in range(n):
+        for j in reversed(jan.get(b[i:i + 3], ())):
+            if i - j > 4096: break
+            l = 3
+            while l < 18 and i + l < n and b[j + l] == b[i + l]: l += 1
+            if l > cop[i][0] and i + 3 <= n: cop[i] = l, i - j
+            if l == 18: break
+        jan.setdefault(b[i:i + 3], []).append(i)
+    custo = [0] * (n + 1); vai = [1] * n
+    for i in range(n - 1, -1, -1):
+        custo[i] = 9 + custo[i + 1]
+        for l in range(3, cop[i][0] + 1):
+            if 17 + custo[i + l] < custo[i]: custo[i] = 17 + custo[i + l]; vai[i] = l
+    o = bytearray(); i = 0; k = 8
+    while i < n:
+        if k == 8: s = len(o); o.append(0); k = 0
+        if vai[i] > 1: v = cop[i][1] - 1 << 4 | vai[i] - 3; o[s] |= 1 << k; o += bytes([v >> 8, v & 255])
+        else: o.append(b[i])
+        i += vai[i]; k += 1
+    assert abre(o, n) == b
+    return bytes(o)
+def abre(z, n):
+    o = bytearray(); p = 0
+    while len(o) < n:
+        s = z[p]; p += 1
+        for k in range(8):
+            if len(o) >= n: break
+            if s >> k & 1:
+                v = z[p] << 8 | z[p + 1]; p += 2
+                for _ in range((v & 15) + 3): o.append(o[-1 - (v >> 4)])
+            else: o.append(z[p]); p += 1
+    return bytes(o)
 def tiles(img, espelha=True):   # imagem de indices -> blocos sem repeticao + mapa
     h, w = img.shape; ts = []; vis = {}; mapa = []
     for y in range(0, h, 8):
@@ -21,18 +55,20 @@ def tiles(img, espelha=True):   # imagem de indices -> blocos sem repeticao + ma
             if achou is None: achou = len(ts); vis[t.tobytes()] = achou; ts.append(t.copy())
             mapa.append(achou)
     return ts, mapa
-def grava(nome, ts):
+def grava(nome, ts, junto=False):
     v = []
     for t in ts:
         for l in t.astype(int): v += [l[0] << 12 | l[1] << 8 | l[2] << 4 | l[3], l[4] << 12 | l[5] << 8 | l[6] << 4 | l[7]]
-    words(nome, v); hdr.append(f'#define N_{nome} {len(ts)}')
+    hdr.append(f'#define N_{nome} {len(ts)}')
+    if junto: z = compacta(b''.join(int(x).to_bytes(2, 'big') for x in v)); words(nome, struct.unpack(f'>{len(z) + 1 >> 1}H', z + bytes(len(z) & 1)))
+    else: words(nome, v)
 # ---- letra pequena (font8x8, dominio publico): 1 = sombra, 15 = letra
 F = [[int(x, 16) for x in re.findall(r'0x([0-9A-Fa-f]{2})', l)[:8]] for l in open(__file__.rsplit('/', 1)[0] + '/fonte8x8.h' if '/' in __file__ else 'fonte8x8.h') if l.strip().startswith('{ 0x')]
 def letra(c): return np.array([[F[ord(c)][y] >> x & 1 for x in range(8)] for y in range(8)], np.uint8)
 peq = []
 for c in range(32, 96):
     l = letra(chr(c)); t = np.zeros((8, 8), np.uint8); t[1:, 1:] |= l[:-1, :-1]; t[l > 0] = 15; peq.append(t)
-grava('g_letra', peq)
+grava('g_letra', peq, True)
 # ---- letra grande 16x16 com degrade, para o texto que passa (ordem de sprite: coluna por coluna)
 gra = []
 for c in range(32, 96):
@@ -40,7 +76,7 @@ for c in range(32, 96):
     for dy, dx in ((1, 1),): t[dy:, dx:] |= l[:-dy, :-dx]
     for y in range(16): t[y][l[y] > 0] = 2 + y * 13 // 15
     gra += [t[y:y + 8, x:x + 8] for x in (0, 8) for y in (0, 8)]
-grava('g_grande', gra)
+grava('g_grande', gra, True)
 words('p_neon', [0, 0] + [cor(*mist(mist((255, 255, 255), (60, 240, 255), min(1, i / 5)), (255, 40, 200), max(0, (i - 5) / 8))) for i in range(14)])
 # ---- medidores: 0..8 linhas acesas
 med = []
@@ -49,27 +85,27 @@ for n in range(9):
     for y in range(8 - n, 8):
         if y % 2 or 1: t[y, :7] = 14
     t[::2, :] = np.where(t[::2, :] == 14, 13, t[::2, :]); med.append(t)
-grava('g_med', med)
+grava('g_med', med, True)
 # ---- nomes dos canais nos medidores (S F 1..8), em tres estados: calado, escolhido, escolhido e calado
 rot = []
 for fundo, frente in ((0, 7), (14, 1), (7, 1)):
     for c in 'SF12345678':
         l = letra(c); t = np.full((8, 8), fundo, np.uint8); t[l > 0] = frente
         rot.append(t)
-grava('g_rot', rot)
+grava('g_rot', rot, True)
 # ---- estrelas e bolas (sprites)
 est = []
 for r, c in ((0, 15), (1, 9), (1, 15)):
     t = np.zeros((8, 8), np.uint8); t[3, 3] = c
     if r: t[2, 3] = t[4, 3] = t[3, 2] = t[3, 4] = c // 2
     est.append(t)
-grava('g_estrela', est)
+grava('g_estrela', est, True)
 b = np.zeros((16, 16), np.uint8)
 for y in range(16):
     for x in range(16):
         dx, dy = x - 7.5, y - 7.5; d = math.hypot(dx, dy)
         if d < 7.8: b[y, x] = max(2, min(15, int(15 - math.hypot(dx + 3, dy + 3) * 1.25)))
-grava('g_bola', [b[y:y + 8, x:x + 8] for x in (0, 8) for y in (0, 8)])
+grava('g_bola', [b[y:y + 8, x:x + 8] for x in (0, 8) for y in (0, 8)], True)
 words('p_bola', [0, 0] + [cor(*mist((110, 0, 40), (255, 200, 60), i / 9) if i < 9 else mist((255, 200, 60), (255, 255, 255), (i - 9) / 4)) for i in range(14)])
 # ---- logotipo 320x72 (mapa 40x9)
 def fonte(t):
@@ -110,7 +146,7 @@ for y in range(hor, H):
     for x in range(W):
         lx = (x - 160) * z / 60; g = abs(lx - round(lx / 4) * 4) < z / 60 * 1.1
         r[y, x] = 15 if g else 7 + faixa
-ts, m = tiles(r); grava('g_estrada', ts); words('m_estrada', m)
+ts, m = tiles(r); grava('g_estrada', ts, True); words('m_estrada', m)
 words('p_estrada', [0, cor(255, 230, 80), cor(255, 160, 50), cor(255, 80, 110), cor(255, 30, 150), cor(24, 0, 48), cor(180, 60, 255)] + [0] * 8 + [cor(255, 60, 230)])
 # ---- tunel: 14 cores que giram; quatro cantos espelhados
 n = np.zeros((H, W), np.uint8)
@@ -119,7 +155,7 @@ for y in range(96):
         dx, dy = 159.5 - x, 95.5 - y; d = math.hypot(dx, dy * 1.15); p = 1500 / (d + 5); a = math.atan2(dy, dx) / math.pi * 16
         n[y, x] = 1 if d < 9 else 2 + int(p + (7 if int(a) & 1 else 0)) % 14
 n[:96, 160:] = n[:96, :160][:, ::-1]; n[96:] = n[:96][::-1]
-ts, m = tiles(n); grava('g_tunel', ts); words('m_tunel', m)
+ts, m = tiles(n); grava('g_tunel', ts, True); words('m_tunel', m)
 for nome, c1, c2 in (('c_tunel1', (255, 40, 200), (20, 0, 90)), ('c_tunel2', (40, 255, 180), (0, 20, 90)), ('c_tunel3', (255, 150, 30), (90, 0, 60))):
     words(nome, [cor(*mist(c2, c1, (math.cos(i / 14 * 2 * math.pi) + 1) / 2 * (.4 + .6 * (1 - min(1, i / 14))))) for i in range(14)] * 2)
 # ---- degrades do fundo: 28 faixas de 8 linhas

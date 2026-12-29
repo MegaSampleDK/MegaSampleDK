@@ -2,7 +2,7 @@
 # Demo com video. Alem do que compilar.sh pede: gcc-m68k-linux-gnu e python3-pil
 set -e
 cd "$(dirname "$0")"; mkdir -p saida
-GANHOS=1,.1675 BASE=0x40000 python3 ferramentas/compilador.py exemplo/musica.txt saida/dados-demo.bin saida/soma-demo.npy | tee saida/som.txt
+GANHOS=1,.1675 BASE=0x18000 python3 ferramentas/compilador.py exemplo/musica.txt saida/dados-demo.bin saida/soma-demo.npy | tee saida/som.txt
 python3 demo/fm.py exemplo/musica-fm.bin saida/fm.bin "$(sed -n 's/^escala \([0-9.]*\).*/\1/p' saida/som.txt)" 1.5
 python3 demo/graficos.py saida
 z80asm -o saida/zf.bin demo/z80.asm

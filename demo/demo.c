@@ -232,6 +232,17 @@ static void controle(void) {
         ajuda = 480; mexeu = 1; rotulos();
     } else if (ajuda && !--ajuda) { texto(hud[3], ESTADO); mexeu = 1; rotulos(); }
 }
+// desenhos da partida: vem compactados (LZSS, ver graficos.py) e passam por um pedaco da RAM que o jogo nao usa
+#define RASCUNHO ((u8*)0xFFFF9000)
+static __attribute__((noinline)) const u16 *abre(const volatile u8 *z, u16 total) {   // volatile: senao o gcc junta dois bytes num .w em endereco impar, e o 68000 para
+    u8 *o = RASCUNHO, *fim = o + total; u16 s = 0;
+    while (o < fim) {
+        if (!(s >>= 1) || !(s & 0xFF00)) s = 0xFF00 | *z++;
+        if (s & 1) { u16 v = *z++ << 8; v |= *z++; { const u8 *c = o - 1 - (v >> 4); u16 l = (v & 15) + 3; while (l--) *o++ = *c++; } }
+        else *o++ = *z++;
+    }
+    return (const u16*)RASCUNHO;
+}
 int main(void) {
     static const u16 reg[] = {0x8004, 0x8134, 0x8230, 0x8334, 0x8407, 0x8578, 0x8600, 0x8700, 0x8800, 0x8900, 0x8A07, 0x8B03, 0x8C81, 0x8D3D, 0x8E00, 0x8F02, 0x9001, 0x9100, 0x9298};
     static const struct { const u16 *d; u16 v, n; } sobe[] = {{g_rot, V_ROT, N_g_rot}, {g_letra, V_LETRA, N_g_letra}, {g_med, V_MED, N_g_med}, {g_estrela, V_EST, N_g_estrela}, {g_bola, V_BOLA, N_g_bola},
@@ -240,7 +251,7 @@ int main(void) {
     cena = 99; sorte = 0x1234;       // (nada de valor inicial nas variaveis: .data vai para a ROM)
     for (i = 0; i < sizeof reg / 2; i++) VDP_C = reg[i];
     VDP_L = 0x40000000; for (j = 0; j < 32768; j++) VDP_D = 0;
-    for (i = 0; i < 9; i++) { const u16 *d = sobe[i].d; u32 a = (u32)sobe[i].v << 5; VDP_L = 0x40000000 | (a & 0x3FFF) << 16 | a >> 14; for (j = (u32)sobe[i].n << 4; j; j--) VDP_D = *d++; }
+    for (i = 0; i < 9; i++) { const u16 *d = sobe[i].d; if (d != g_logo1) d = abre((const volatile u8*)d, sobe[i].n << 5); u32 a = (u32)sobe[i].v << 5; VDP_L = 0x40000000 | (a & 0x3FFF) << 16 | a >> 14; for (j = (u32)sobe[i].n << 4; j; j--) VDP_D = *d++; }
     VDP_L = 0x40000010; VDP_D = 0; VDP_D = 0;
     for (i = 0; i < 64; i++) { sorte = sorte * 25173 + 13849; estx[i] = (sorte >> 7) % 320; sorte = sorte * 25173 + 13849; esty[i] = (sorte >> 8) % 184; }
     pal[1] = 0x0200; pal[4] = 0x0622; pal[7] = 0x0A44; pal[9] = 0x0C88; pal[13] = 0x00A2; pal[14] = 0x04E6; pal[15] = 0x0EEE;

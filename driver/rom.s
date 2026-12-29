@@ -113,20 +113,25 @@ som:	lea	0xA01F00,%a1
 	move.w	(%a0)+,%d0
 	lsl.w	#3,%d0
 	move.l	0(%a2,%d0.w),(%a1)		| endereco e tamanho da variante (0 = para)
-	move.w	4(%a2,%d0.w),4(%a1)
+	move.l	4(%a2,%d0.w),4(%a1)		| blocos.w e proximo trecho.w
 4:	addq.l	#8,%a1
 	dbra	%d2,3b
 	move.l	%a0,(POSI).w
 | de onde cada voz le este bloco (acabou o som: le o silencio dela)
 vozes:	lea	(VOZ).w,%a4
 	movea.l	DADOS,%a3
+	movea.l	DADOS+12,%a6
 	lea	-32(%sp),%sp
 	movea.l	%sp,%a2
 	moveq	#7,%d2
 1:	move.l	%a3,%d0
 	tst.w	4(%a4)
+	bne.s	5f
+	move.w	6(%a4),%d1			| acabou o trecho: o som continua em outro? (0 = nao)
 	beq.s	2f
-	subq.w	#1,4(%a4)
+	move.l	0(%a6,%d1.w),(%a4)
+	move.l	4(%a6,%d1.w),4(%a4)
+5:	subq.w	#1,4(%a4)
 	move.l	(%a4),%d0
 	addi.l	#224,(%a4)
 2:	move.l	%d0,(%a2)+
