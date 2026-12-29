@@ -4,9 +4,9 @@
 
 A compiler + driver that plays **8 samples at the same time** on the Mega Drive / Genesis and still leaves the console free for the game.
 
-![Demo](imagens/demo.gif)
+![Demo](docs/imagens/demo.gif)
 
-**[Watch the video with sound](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.mp4)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.bin)** | [All downloads](https://github.com/MegaSampleDK/MegaSampleDK/releases)
+**[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.mp4)
 
 This is an early proof of concept. It has been tested in three emulators, **not yet on a real console**: if you have a flashcart, please
 try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it went (console model, a photo of the bottom line and, if possible, a recording).
@@ -114,6 +114,7 @@ spent on sound.
 | `driver/z80.asm` | Z80 program |
 | `exemplo/` | the example song (only its 8 sample voices) and its sounds |
 | `teste/` | the test: compares every byte that reached the DAC with the prediction |
+| `docs/` | the web page with the demo in an emulator, the ready ROMs and the video |
 
 `musica.txt` format: `SMP id file rate ...` (signed 8-bit), `AMI id name sample`, `LEN rows patterns`,
 `N channel pattern row note instrument volume` (channels 6 to 13; note 108 = original rate, −1 = stop; volume 0–127 on the first four
@@ -199,7 +200,8 @@ The demo's small font is [font8x8](https://github.com/dhepper/font8x8), public d
 ## License
 
 [MIT](LICENSE): free to use in any game, including commercial ones, as long as the copyright notice is kept. The exception is the two
-emulator files in `teste/`, as explained under "Test".
+emulator files in `teste/`, as explained under "Test", and the emulator used by the web page, in `docs/emulador/`, which keeps its own
+licenses (GPL-3.0 and a non-commercial one).
 
 ---
 
@@ -209,9 +211,9 @@ emulator files in `teste/`, as explained under "Test".
 
 Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ainda sobrar console para o jogo.
 
-![Demo](imagens/cenas.png)
+![Demo](docs/imagens/cenas.png)
 
-**[Ver o vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.mp4)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/releases/download/v0.1/MegaSampleDK-demo.bin)** | [Todos os arquivos](https://github.com/MegaSampleDK/MegaSampleDK/releases)
+**[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-demo.mp4)
 
 Isto é uma prova de conceito, ainda no começo. Foi testada em três emuladores, **ainda não num console de verdade**: se você tem
 flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleDK/issues) como foi (modelo do console, foto da última linha da tela e, se der, uma gravação).
@@ -318,6 +320,7 @@ com som.
 | `driver/z80.asm` | programa do Z80 |
 | `exemplo/` | a música (só as 8 vozes de amostra) e os sons |
 | `teste/` | compara cada byte que chegou no DAC com o previsto |
+| `docs/` | a página com a demo num emulador, as ROMs prontas e o vídeo |
 
 Formato de `musica.txt`: `SMP id arquivo taxa ...` (8 bits com sinal), `AMI id nome amostra`, `LEN linhas padrões`,
 `N canal padrão linha nota instrumento volume` (canais 6 a 13; nota 108 = taxa original, −1 = para; volume 0–127 nos quatro
@@ -402,4 +405,5 @@ A letra pequena da demo é a [font8x8](https://github.com/dhepper/font8x8), de d
 ## Licença
 
 [MIT](LICENSE): pode usar em qualquer jogo, inclusive vendido, mantendo o aviso de direitos autorais. A exceção são os dois arquivos do
-emulador em `teste/`, como explicado em "Teste".
+emulador em `teste/`, como explicado em "Teste", e o emulador da página, em `docs/emulador/`, que tem as licenças dele (GPL-3.0 e uma
+de uso não comercial).

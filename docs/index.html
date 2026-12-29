@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MegaSampleDK: 8 samples at once on the Mega Drive / Genesis</title>
+<meta name="description" content="Play the Oito Vozes demo in your browser: 8 sample voices + 5 FM channels + 3D on the Mega Drive / Genesis, mixed live by the 68000.">
+<meta property="og:title" content="MegaSampleDK: 8 samples at once on the Mega Drive / Genesis">
+<meta property="og:description" content="8 sample voices mixed live by the 68000, plus 5 FM channels and 3D. Play the demo in your browser.">
+<meta property="og:image" content="https://megasampledk.github.io/MegaSampleDK/imagens/cenas.png">
+<meta property="og:url" content="https://megasampledk.github.io/MegaSampleDK/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--fundo:#0b0018;--linha:#4a1a80;--rosa:#ff3cdc;--agua:#6ff0ff;--texto:#efe6ff;--fraco:#b9a3dc}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#0b0018,#1d0040 60%,#0b0018) fixed;color:var(--texto);font:17px/1.55 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 16px 60px}
+h1{margin:0;font-size:clamp(34px,8vw,64px);line-height:1.05;font-style:italic;font-weight:900;letter-spacing:-1px;background:linear-gradient(#bfeaff,#3c6ee0 48%,#7a2a9a 52%,#ffb450);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 1px var(--rosa))}
+.sub{margin:8px 0 20px;font-size:19px}
+#tela{position:relative;width:100%;aspect-ratio:1.306;background:#000;border:2px solid var(--linha);border-radius:10px;overflow:hidden}
+#comeca{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;cursor:pointer;background:#000 url(imagens/titulo.png) center/100% 100%;image-rendering:pixelated;display:grid;place-items:end center}
+#comeca span{margin-bottom:9%;padding:12px 26px;border-radius:99px;background:var(--rosa);color:#1a0030;font:800 19px system-ui,sans-serif}
+#comeca:hover span,#comeca:focus-visible span{background:var(--agua)}
+#comeca:focus-visible{outline:3px solid var(--agua);outline-offset:-6px}
+.escolha{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.escolha a{padding:9px 16px;border:1px solid var(--linha);border-radius:8px;color:var(--agua);text-decoration:none}
+.escolha a:hover{border-color:var(--agua)}
+.escolha a[aria-current]{background:var(--linha);color:#fff}
+p,li{max-width:68ch}.nota{color:var(--fraco);font-size:15px}
+h2{margin:44px 0 6px;font-size:24px;color:var(--agua)}
+a{color:var(--agua)}video{width:100%;border:2px solid var(--linha);border-radius:10px;background:#000}
+hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>MegaSampleDK</h1>
+<p class="sub">8 samples at the same time on the Mega Drive / Genesis, mixed live by the 68000.</p>
+<div id="tela"><button id="comeca" type="button"><span>&#9654; Play the demo</span></button></div>
+<nav class="escolha" aria-label="ROM">
+<a href="?rom=demo" data-rom="demo">Demo: 8 samples + FM + video</a>
+<a href="?rom=prova" data-rom="prova">Only the 8 samples</a>
+</nav>
+<p class="nota">Runs in an emulator inside this page. The bottom line of the demo is a live meter: how much of the console the sound and the video are using, DMA per frame and lost frames. It contains fast moving patterns and flashes on the beat. In the samples-only ROM, the green bar is the time the sound takes in each frame.</p>
+
+<h2>What you are hearing</h2>
+<p>The song <em>Oito Vozes</em> (&ldquo;Eight Voices&rdquo;): 8 sample voices and 5 FM channels. The compiler prepares every sound in advance, so the 68000 adds 4 samples with a single instruction and the Z80 never has to read the ROM. Sound takes about 10 to 13% of the frame.</p>
+<p><a href="https://github.com/MegaSampleDK/MegaSampleDK">Source code and how it works</a> &middot; <a href="MegaSampleDK-demo.bin" download>Demo ROM</a> &middot; <a href="MegaSampleDK-prova.bin" download>Samples-only ROM</a></p>
+<p><strong>Do you have a flashcart?</strong> It has been tested in three emulators, not yet on a real console. <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">Tell us how it went</a>.</p>
+
+<h2>Video</h2>
+<video controls preload="none" poster="imagens/cenas.png" src="MegaSampleDK-demo.mp4"></video>
+
+<hr>
+<section lang="pt-BR">
+<h2>Em português</h2>
+<p>Oito amostras ao mesmo tempo no Mega Drive, misturadas ao vivo pelo 68000. Clique na tela lá em cima para abrir a demo aqui mesmo, num emulador. A última linha mostra quanto do console o som e o vídeo estão gastando.</p>
+<p>A música é a <em>Oito Vozes</em>: 8 vozes de amostra e 5 canais de FM. O compilador deixa cada som pronto antes, então o 68000 soma 4 amostras com uma instrução só e o Z80 nunca precisa ler a ROM. O som gasta de 10 a 13% do quadro.</p>
+<p><strong>Tem flashcart?</strong> A demo foi testada em três emuladores, ainda não num console de verdade. Baixe a <a href="MegaSampleDK-demo.bin" download>ROM</a>, teste e <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">conte para nós</a>.</p>
+</section>
+<hr>
+<p class="nota">By / por <a href="https://github.com/LucNiemann">LucNiemann</a> + <a href="https://github.com/bollux78">bollux78</a>. Emulator / emulador: <a href="https://github.com/EmulatorJS/EmulatorJS">EmulatorJS</a> (GPL-3.0) with <a href="https://github.com/ekeeke/Genesis-Plus-GX">Genesis Plus GX</a> (non-commercial license / uso não comercial). <a href="emulador/LEIA-ME.md">Licenses / licenças</a>.</p>
+</main>
+<script>
+(function(){
+  var rom = new URLSearchParams(location.search).get('rom') === 'prova' ? 'prova' : 'demo';
+  document.querySelectorAll('[data-rom]').forEach(function(a){ if (a.dataset.rom === rom) a.setAttribute('aria-current', 'page'); });
+  var b = document.getElementById('comeca');
+  if (rom === 'prova') { b.style.backgroundImage = 'none'; b.firstElementChild.innerHTML = '&#9654; Play the 8 samples'; }
+  b.addEventListener('click', function(){
+    b.remove();
+    var d = document.createElement('div'); d.id = 'jogo'; d.style.cssText = 'width:100%;height:100%'; document.getElementById('tela').appendChild(d);
+    window.EJS_player = '#jogo'; window.EJS_core = 'genesis_plus_gx'; window.EJS_pathtodata = 'emulador/';
+    window.EJS_gameUrl = 'MegaSampleDK-' + rom + '.bin'; window.EJS_gameName = 'MegaSampleDK-' + rom;
+    window.EJS_startOnLoaded = true;
+    window.EJS_language = /^pt/i.test(navigator.language) ? 'pt-BR' : 'en-US'; window.EJS_color = '#ff3cdc'; window.EJS_threads = false;
+    window.EJS_volume = 1; window.EJS_Buttons = { netplay:false, cheat:false, cacheManager:false, saveSavFiles:false, loadSavFiles:false, saveState:false, loadState:false, quickSave:false, quickLoad:false, exitEmulation:false };
+    var s = document.createElement('script'); s.src = 'emulador/loader.js'; document.body.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>
