@@ -3,13 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MegaSampleDK: 8 samples at once on the Mega Drive / Genesis</title>
-<meta name="description" content="Play the Mega Blast demo in your browser: 8 sample voices + 5 FM channels + 3D on the Mega Drive / Genesis, mixed live by the 68000.">
-<meta property="og:title" content="MegaSampleDK: 8 samples at once on the Mega Drive / Genesis">
-<meta property="og:description" content="8 sample voices mixed live by the 68000, plus 5 FM channels and 3D. Play the demo in your browser.">
+<title>MegaSampleDK + Mega Blast demo: 8 samples at once on the Mega Drive / Genesis</title>
+<meta name="description" content="MegaSampleDK is a compiler + sound driver for the Sega Mega Drive / Genesis. Play its Mega Blast demo in your browser: 8 sample voices + 5 FM channels + 3D on the Mega Drive / Genesis, mixed live by the 68000.">
+<link rel="canonical" href="https://megasampledk.github.io/MegaSampleDK/">
+<link rel="icon" type="image/png" href="imagens/icone.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MegaSampleDK">
+<meta property="og:title" content="MegaSampleDK + Mega Blast demo: 8 samples at once on the Mega Drive / Genesis">
+<meta property="og:description" content="Mega Blast: 8 sample voices mixed live by the 68000, plus 5 FM channels and 3D. Play the demo in your browser.">
 <meta property="og:image" content="https://megasampledk.github.io/MegaSampleDK/imagens/cenas.png">
 <meta property="og:url" content="https://megasampledk.github.io/MegaSampleDK/">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "name": "MegaSampleDK",
+   "url": "https://megasampledk.github.io/MegaSampleDK/",
+   "inLanguage": [
+    "en",
+    "pt-BR"
+   ]
+  },
+  {
+   "@type": "SoftwareSourceCode",
+   "name": "MegaSampleDK",
+   "url": "https://megasampledk.github.io/MegaSampleDK/",
+   "codeRepository": "https://github.com/MegaSampleDK/MegaSampleDK",
+   "license": "https://github.com/MegaSampleDK/MegaSampleDK/blob/main/LICENSE",
+   "programmingLanguage": [
+    "68000 assembly",
+    "Z80 assembly",
+    "C",
+    "Python"
+   ],
+   "description": "Compiler and sound driver, in development, that plays 8 samples at the same time on the Sega Mega Drive / Genesis.",
+   "author": [
+    {
+     "@type": "Person",
+     "name": "LucNiemann",
+     "url": "https://github.com/LucNiemann"
+    },
+    {
+     "@type": "Person",
+     "name": "bollux78",
+     "url": "https://github.com/bollux78"
+    }
+   ]
+  },
+  {
+   "@type": "VideoObject",
+   "name": "Mega Blast: 8 samples + 5 FM channels on the Mega Drive / Genesis (MegaSampleDK demo)",
+   "description": "The whole Mega Blast demo, recorded in an emulator: 8 sample voices mixed live by the 68000, 5 FM channels and 3D.",
+   "thumbnailUrl": "https://megasampledk.github.io/MegaSampleDK/imagens/titulo.png",
+   "contentUrl": "https://megasampledk.github.io/MegaSampleDK/MegaBlast.mp4",
+   "uploadDate": "2026-12-29T18:07:00-03:00",
+   "duration": "PT2M16S"
+  }
+ ]
+}
+</script>
 <style>
 :root{--fundo:#0b0018;--linha:#4a1a80;--rosa:#ff3cdc;--agua:#6ff0ff;--texto:#efe6ff;--fraco:#b9a3dc}
 *{box-sizing:border-box}
@@ -40,7 +95,7 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <body>
 <main>
 <h1>MegaSampleDK</h1>
-<p class="sub">8 samples at the same time on the Mega Drive / Genesis, mixed live by the 68000.</p>
+<p class="sub">8 samples at the same time on the Sega Mega Drive / Genesis, mixed live by the 68000. Play the <strong>Mega Blast</strong> demo:</p>
 <div id="tela"><button id="comeca" type="button"><span>&#9654; Play Mega Blast</span></button></div>
 <div id="pad">
 <button type="button" data-b="6" aria-label="Previous channel">&#9664;</button><button type="button" data-b="7" aria-label="Next channel">&#9654;</button>
@@ -58,7 +113,10 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <p><a href="https://github.com/MegaSampleDK/MegaSampleDK">Source code and how it works</a> &middot; <a href="MegaBlast.bin" download>Demo ROM</a> &middot; <a href="MegaSampleDK-prova.bin" download>Samples-only ROM</a></p>
 <p><strong>Do you have a flashcart?</strong> It has been tested in three emulators, not yet on a real console. <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">Tell us how it went</a>.</p>
 
-<h2>Video</h2>
+<h2>Can I use it in my game?</h2>
+<p>You can already read, build and change everything (MIT license), but it is not a ready-made game driver yet: the SGDK library, game sound effects and importing songs from Furnace are still to be done. <a href="https://github.com/MegaSampleDK/MegaSampleDK#can-i-use-it-in-my-game-today">What works today and what is missing</a>.</p>
+
+<h2>Mega Blast video</h2>
 <video controls preload="none" poster="imagens/cenas.png" src="MegaBlast.mp4"></video>
 
 <hr>
@@ -66,6 +124,7 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <h2>Em português</h2>
 <p>Oito amostras ao mesmo tempo no Mega Drive, misturadas ao vivo pelo 68000. Clique na tela lá em cima para abrir a demo aqui mesmo, num emulador. Com as setas você escolhe um canal; A cala, B deixa só ele tocando e C liga todos de novo (no teclado também). A última linha mostra quanto do console o som e o vídeo estão gastando.</p>
 <p>A música é a <em>Mega Blast</em>: 8 vozes de amostra e 5 canais de FM. O compilador deixa cada som pronto antes, então o 68000 soma 4 amostras com uma instrução só e o Z80 nunca precisa ler a ROM. O som gasta de 10 a 13% do quadro.</p>
+<p><strong>Já dá para usar no meu jogo?</strong> O código está todo aberto (licença MIT), mas ainda não é um driver pronto: faltam a biblioteca para SGDK, os efeitos do jogo e a importação de músicas do Furnace. <a href="https://github.com/MegaSampleDK/MegaSampleDK#já-dá-para-usar-no-meu-jogo">O que funciona hoje e o que falta</a>.</p>
 <p><strong>Tem flashcart?</strong> A demo foi testada em três emuladores, ainda não num console de verdade. Baixe a <a href="MegaBlast.bin" download>ROM</a>, teste e <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">conte para nós</a>.</p>
 </section>
 <hr>

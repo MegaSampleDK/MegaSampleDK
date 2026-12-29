@@ -4,7 +4,7 @@
 
 A compiler + driver that plays **8 samples at the same time** on the Mega Drive / Genesis and still leaves the console free for the game.
 
-![Demo](docs/imagens/demo.gif)
+![Mega Blast, the MegaSampleDK demo for the Sega Mega Drive / Genesis](docs/imagens/demo.gif)
 
 **[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
@@ -13,6 +13,24 @@ try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it
 
 This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Mega Blast* (2:15) using about
 **10% of the 68000**. What is missing is turning it into a game driver (FM, PSG, sound effects). The path is at the end of this section.
+
+## Can I use it in my game today?
+
+Everything is here and free to use (MIT), but **it is not a ready-made game driver yet**.
+
+| | |
+|---|---|
+| Building the ROMs, reading and changing the code | works |
+| 8 sample voices + 5 FM channels with video running | works in the demo (`demo/`) |
+| Muting any channel | works in the demo |
+| Your own samples and notes | works, but the song has to be written as text (`musica.txt`) |
+| Your own FM music | not yet: the FM file of the demo was made for this song, and there is no converter here |
+| Importing from Furnace, VGM or XGM | not yet |
+| Game sound effects over the music | not yet |
+| SGDK library | not yet |
+| PAL (50 Hz) and real console | not tested |
+
+If you write 68000 assembly, `demo/inicio.s` is the place to start. For everyone else, it is better to wait for the SGDK library.
 
 ## The idea in one sentence
 
@@ -222,7 +240,7 @@ licenses (GPL-3.0 and a non-commercial one).
 
 Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ainda sobrar console para o jogo.
 
-![Demo](docs/imagens/cenas.png)
+![Mega Blast, a demo do MegaSampleDK para Mega Drive](docs/imagens/cenas.png)
 
 **[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
@@ -231,6 +249,24 @@ flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleD
 
 Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Mega Blast*, de 2:15, gastando
 cerca de **10% do 68000**. Falta transformar isso em driver de jogo (FM, PSG, efeitos). O caminho está no fim.
+
+## Já dá para usar no meu jogo?
+
+Está tudo aqui e o uso é livre (MIT), mas **ainda não é um driver de jogo pronto**.
+
+| | |
+|---|---|
+| Montar as ROMs, ler e mudar o código | funciona |
+| 8 vozes de amostra + 5 canais de FM com vídeo rodando | funciona na demo (`demo/`) |
+| Calar qualquer canal | funciona na demo |
+| Suas amostras e notas | funciona, mas a música tem que ser escrita em texto (`musica.txt`) |
+| Sua música em FM | ainda não: o arquivo de FM da demo foi feito para esta música, e não há conversor aqui |
+| Importar do Furnace, VGM ou XGM | ainda não |
+| Efeitos do jogo por cima da música | ainda não |
+| Biblioteca para SGDK | ainda não |
+| PAL (50 Hz) e console de verdade | não testado |
+
+Quem programa em assembly de 68000 pode começar por `demo/inicio.s`. Para os outros, é melhor esperar a biblioteca para SGDK.
 
 ## A ideia em uma frase
 
