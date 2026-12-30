@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"; mkdir -p saida
 python3 ferramentas/compilador.py exemplo/musica.txt saida/dados.bin saida/soma.npy
 z80asm -o saida/z80.bin driver/z80.asm
-m68k-linux-gnu-as -m68000 -I saida -o saida/rom.o driver/rom.s
+m68k-linux-gnu-as -m68000 -I saida -I driver -o saida/rom.o driver/rom.s
 m68k-linux-gnu-ld -Ttext=0 -e 0 --no-check-sections -o saida/rom.elf saida/rom.o
 m68k-linux-gnu-objcopy -O binary -j .text saida/rom.elf saida/megasampledk.bin
 python3 - <<'P'

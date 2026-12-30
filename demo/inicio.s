@@ -53,6 +53,7 @@
 8:
 	.endm
 	.globl	msdk_janelas
+	.set	DADOS, dados
 	.section .vetores,"ax"
 	.long	0x00FFFE00, inicio
 	.rept	26
@@ -133,8 +134,8 @@ msdk_comeca:
 	clr.w	(msdk_mudo).w
 	sf	(OCUP).w
 	clr.w	(MUDOF).w
-volta:	move.l	dados+4,(POSI).w
-	move.w	dados+8,(LINHA).w
+volta:	move.l	DADOS+4,(POSI).w
+	move.w	DADOS+8,(LINHA).w
 	move.w	#0,(BLOC).w
 	move.w	#-1,(msdk_linha).w
 	move.l	#fm+FM_TRECHOS,(TRECHO).w
@@ -181,7 +182,7 @@ msdk_som:
 	subq.w	#1,(LINHA).w
 2:	addq.w	#1,(msdk_linha).w
 	movea.l	(POSI).w,%a0
-	movea.l	dados+12,%a2
+	movea.l	DADOS+12,%a2
 	lea	(VOZ).w,%a1
 	move.w	(%a0)+,%d1
 	or.w	%d1,(msdk_evento).w
@@ -294,92 +295,8 @@ fmja:	moveq	#0,%d0				| eventos
 	moveq	#50,%d0
 5:	dbra	%d0,5b
 	bra.s	1b
-vozes:	lea	(VOZ).w,%a4
-	movea.l	dados,%a3
-	movea.l	dados+12,%a5
-	lea	-32(%sp),%sp
-	movea.l	%sp,%a2
-	.if	BANCOS
-	lea	(BANC).w,%a1
-	move.l	#0x200000,%d5
-	.endif
-	moveq	#7,%d2
-1:	move.l	%a3,%d0
-	tst.w	4(%a4)
-	bne.s	5f
-	move.w	6(%a4),%d1			| acabou o trecho: o som continua em outro? (0 = nao)
-	beq.s	2f
-	move.l	0(%a5,%d1.w),(%a4)
-	move.l	4(%a5,%d1.w),4(%a4)
-5:	subq.w	#1,4(%a4)
-	move.l	(%a4),%d0
-	addi.l	#224,(%a4)
-2:	lsr.w	#1,%d3				| calada: soma o silencio dela, mas o ponteiro ja andou
-	bcc.s	3f
-	move.l	%a3,%d0
-3:
-	.if	BANCOS
-	BANCO
-	.endif
-	move.l	%d0,(%a2)+
-	lea	224(%a3),%a3
-	addq.l	#8,%a4
-	dbra	%d2,1b
-| ---- a soma: 4 amostras por instrucao
-	.if	BANCOS
-	TROCA	BANC
-	.endif
-	.set	k,0
-	movem.l	(%sp)+,%a0-%a3
-	.rept	56
-	move.l	(%a0)+,%d0
-	add.l	(%a1)+,%d0
-	add.l	(%a2)+,%d0
-	add.l	(%a3)+,%d0
-	move.l	%d0,(BUF+k).w
-	.set	k,k+4
-	.endr
-	.if	BANCOS
-	TROCA	BANC+4
-	.endif
-	movem.l	(%sp)+,%a0-%a3
-	lea	0xA01600,%a4
-	move.w	(VEZ).w,%d0
-	moveq	#1,%d1
-	and.w	%d0,%d1
-	adda.w	%d1,%a4
-	andi.w	#2,%d0
-	lsl.w	#8,%d0
-	adda.w	%d0,%a4
-	.set	k,0
-	.rept	7
-	.set	j,k
-	.rept	8
-	move.l	(%a0)+,%d0
-	add.l	(%a1)+,%d0
-	add.l	(%a2)+,%d0
-	add.l	(%a3)+,%d0
-	add.l	%d0,(BUF+j).w
-	.set	j,j+4
-	.endr
-	PEGA
-	.rept	8
-	move.l	(BUF+k).w,%d0
-	movep.l	%d0,k*2(%a4)
-	.set	k,k+4
-	.endr
-	.if	k == 224			| na ultima parada, avisa que o bloco esta pronto
-	lea	0xA01F00,%a1
-	adda.w	(VEZ).w,%a1
-	move.b	(PRONTO).w,(%a1)
-	.endif
-	SOLTA
-	.endr
-	.if	BANCOS
-	TROCA	msdk_janelas
-	.endif
-	addq.w	#1,(VEZ).w
-	andi.w	#3,(VEZ).w
+	.set	COM_FM, 1
+	.include "soma.s"
 sai:	movem.l	(%sp)+,%d2-%d7/%a2-%a6
 	sf	(OCUP).w
 	rts

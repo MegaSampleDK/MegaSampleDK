@@ -74,7 +74,8 @@ This only works if no byte ever goes above 255, otherwise the carry corrupts the
 plays the whole song internally, finds the highest possible overall volume and picks each voice's offset so that the sum is **always
 between 0 and 255**. That is why samples must be unsigned: negative numbers would generate carries.
 
-It takes two passes of 4 voices, because there are not enough address registers for 8 sources and a destination.
+Only the voices that are playing are added. An idle or muted voice is always the same number, so all of them go in as one constant. Up to 4 voices
+take one pass; 5 to 8 take two, because there are not enough address registers for 8 sources and a destination.
 
 ### 3. Handing it to the Z80
 
@@ -97,15 +98,15 @@ Test song: 135.6 s, 8 voices, 55 samples, 7 or 8 voices sounding together 30% of
 
 | | |
 |---|---|
-| 8-voice sum + copy (math only) | 10,636 cycles per frame, **8.3%** of the 68000 |
-| Everything: notes, sum, copy and bus waits | **9.5 to 10.3%** of the frame |
-| DAC bytes identical to the prediction | **1,996,387 of 1,996,387** |
+| Everything, with FM, in the demo: notes, sum, copy and bus waits | **9.6%** of the frame on average (5% to 14%, depending on how many voices play) |
+| The same when all 8 voices were always added | 12.0% on average |
+| DAC bytes identical to the prediction | **1,996,804 of 1,996,804** |
 | Gaps longer than 2 samples | none |
-| Timing jitter | standard deviation of 11.5% of a sample |
+| Timing jitter | standard deviation of 8.8% of a sample |
 | Sound data in ROM | 881 KB (207 variants) + 10.6 KB of notes |
 | Signal-to-noise of the sum | 29 dB (premixed in 8-bit: 39 dB) |
 
-The first row was counted in Musashi, the rest in Genesis Plus GX. **It has not been tested on a real console yet.**
+Measured in Genesis Plus GX. **It has not been tested on a real console yet.**
 
 ## The alternatives, compared on the same song
 
@@ -132,6 +133,7 @@ spent on sound.
 |---|---|
 | `ferramentas/compilador.py` | the compiler: song + samples → `dados.bin` |
 | `driver/rom.s` | test ROM; the driver part is the `som` routine |
+| `driver/soma.s` | the mixing itself, shared by the test ROM and the demo |
 | `driver/z80.asm` | Z80 program |
 | `exemplo/` | the example song (only its 8 sample voices) and its sounds |
 | `teste/` | the test: compares every byte that reached the DAC with the prediction |
@@ -151,14 +153,14 @@ per frame. The bottom line is a live meter: % of the frame used by sound and by 
 
 | Measured in Genesis Plus GX, over the whole song and its loop | |
 |---|---|
-| Sound: 8 samples + FM, in the video interrupt | ~10 to 13% of the frame |
+| Sound: 8 samples + FM, in the video interrupt | 9.6% of the frame on average, 14% with most voices playing |
 | Sound + video in the heaviest scenes | ~71 to 74% of the frame on average |
-| Lost frames | 12 in 8,600 |
-| DAC bytes identical to the prediction | 1,899,974 of 1,899,974 |
+| Lost frames | 10 in 8,600 |
+| DAC bytes identical to the prediction | 1,900,277 of 1,900,277 |
 | FM writes in the right order and block | 29,404 of 29,404 |
-| Gaps longer than 2 samples | 22 in 1.9 million; the longest is 2.6 samples |
+| Gaps longer than 2 samples | 73 in 1.9 million; the longest is 2.7 samples |
 
-Checked again in BlastEm, which is stricter about timing: 1,900,696 of 1,900,696 DAC bytes and 29,408 of 29,408 FM writes identical in
+Checked again in BlastEm, which is stricter about timing: 1,900,579 of 1,900,579 DAC bytes and 29,404 of 29,404 FM writes identical in
 the demo, and 1,996,842 of 1,996,842 DAC bytes in the proof ROM. The balance between FM and samples is within 0 to 1.1 dB of the original
 Furnace project (60 Hz to 2.5 kHz). Above ~5 kHz the samples are duller than in the project, because of the 13.3 kHz rate.
 
@@ -189,7 +191,7 @@ sounds go past 4 MB; force it with `BANCOS=1`.
 - The compiler never leaves a block across two banks. The notes, the table and the FM must stay in the first 2 MB.
 - The game can use those windows too, outside `msdk_som`: write the 4 banks it wants to `msdk_janelas` and the driver restores them when it finishes.
   An interrupt that fires during `msdk_som` must not read through them.
-- Measured cost in Genesis Plus GX: 12.0% → 12.9% of the frame. ROMs up to 4 MB pay nothing.
+- Measured cost in Genesis Plus GX: 9.6% → 10.2% of the frame. ROMs up to 4 MB pay nothing.
 
 | *Mega Blast* with its sounds spread over the whole ROM | Bytes on the DAC identical to the prediction |
 |---|---|
@@ -207,7 +209,7 @@ This works because nothing is premixed: the 8 voices only meet when the 68000 ad
 silence instead, so it comes back at the right point. An FM channel is muted by turning off its left and right outputs. Costs two instructions per voice.
 In a game, write the mask to `msdk_mudo` (bits 0-7: samples, 8-12: FM).
 
-Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,274 of 9,274 sound blocks identical to the prediction.
+Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,265 of 9,265 sound blocks identical to the prediction.
 
 ## What is missing to become a game driver
 
@@ -245,7 +247,7 @@ In order. A step is only done when its test passes.
 
 ### More voices (calculated, not tested)
 
-Each extra voice costs 784 cycles per frame, 0.6% of the 68000. With 16 voices the sum would be close to 15%. The limit becomes the
+Each voice that is playing costs 784 cycles per frame, 0.6% of the 68000. With 16 voices the sum would be close to 15%. The limit becomes the
 volume of each voice, because they all share the same 0 to 255 range.
 
 ## Test
@@ -346,7 +348,8 @@ Isso só dá certo se nenhum byte passar de 255, senão o "vai um" suja a amostr
 música inteira por dentro, acha o volume geral máximo e escolhe o deslocamento de cada voz para a soma ficar **sempre entre 0 e
 255**. Por isso as amostras não podem ter sinal: um número negativo sempre geraria "vai um".
 
-São duas passadas de 4 vozes, porque não há registradores de endereço para 8 fontes e um destino.
+Só entram na soma as vozes que estão tocando. Uma voz parada ou calada vale sempre o mesmo número, então todas elas entram de uma vez, como uma
+constante. Até 4 vozes, uma passada; de 5 a 8, duas, porque não há registradores de endereço para 8 fontes e um destino.
 
 ### 3. A entrega ao Z80
 
@@ -369,15 +372,15 @@ Música de teste: 135,6 s, 8 vozes, 55 amostras, 7 ou 8 vozes soando juntas em 3
 
 | | |
 |---|---|
-| Soma de 8 vozes + cópia (só as contas) | 10.636 ciclos por quadro, **8,3%** do 68000 |
-| Tudo: notas, soma, cópia e espera do barramento | **9,5 a 10,3%** do quadro |
-| Bytes no DAC iguais aos previstos | **1.996.387 de 1.996.387** |
+| Tudo, com FM, na demo: notas, soma, cópia e espera do barramento | **9,6%** do quadro em média (de 5% a 14%, conforme quantas vozes tocam) |
+| O mesmo quando as 8 vozes eram sempre somadas | 12,0% em média |
+| Bytes no DAC iguais aos previstos | **1.996.804 de 1.996.804** |
 | Pausas maiores que 2 amostras | nenhuma |
-| Tremor do ritmo | desvio de 11,5% de uma amostra |
+| Tremor do ritmo | desvio de 8,8% de uma amostra |
 | Sons na ROM | 881 KB (207 variantes) + 10,6 KB de notas |
 | Sinal/ruído da soma | 29 dB (misturando antes, em 8 bits: 39 dB) |
 
-A primeira linha foi contada no Musashi. As outras, no Genesis Plus GX. **Ainda não foi testado em console de verdade.**
+Medido no Genesis Plus GX. **Ainda não foi testado em console de verdade.**
 
 ## As alternativas, comparadas na mesma música
 
@@ -404,6 +407,7 @@ com som.
 |---|---|
 | `ferramentas/compilador.py` | música + amostras → `dados.bin` |
 | `driver/rom.s` | ROM de teste; a parte do driver é a rotina `som` |
+| `driver/soma.s` | a soma das vozes, usada pela ROM de prova e pela demo |
 | `driver/z80.asm` | programa do Z80 |
 | `exemplo/` | a música (só as 8 vozes de amostra) e os sons |
 | `teste/` | compara cada byte que chegou no DAC com o previsto |
@@ -423,14 +427,14 @@ por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e c
 
 | Medido no Genesis Plus GX, na música inteira e na volta dela | |
 |---|---|
-| Som: 8 amostras + FM, na interrupção de vídeo | ~10 a 13% do quadro |
+| Som: 8 amostras + FM, na interrupção de vídeo | 9,6% do quadro em média, 14% com quase todas as vozes tocando |
 | Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média |
-| Quadros perdidos | 12 em 8.600 |
-| Bytes no DAC iguais aos previstos | 1.899.974 de 1.899.974 |
+| Quadros perdidos | 10 em 8.600 |
+| Bytes no DAC iguais aos previstos | 1.900.277 de 1.900.277 |
 | Escritas de FM na ordem e no bloco certos | 29.404 de 29.404 |
-| Pausas maiores que 2 amostras | 22 em 1,9 milhão; a maior tem 2,6 amostras |
+| Pausas maiores que 2 amostras | 73 em 1,9 milhão; a maior tem 2,7 amostras |
 
-Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.900.696 de 1.900.696 bytes no DAC e 29.408 de 29.408 escritas de FM
+Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.900.579 de 1.900.579 bytes no DAC e 29.404 de 29.404 escritas de FM
 iguais na demo, e 1.996.842 de 1.996.842 bytes no DAC na ROM de prova. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
 original do Furnace (60 Hz a 2,5 kHz). Acima de ~5 kHz as amostras são mais abafadas que no projeto, por causa da taxa de 13,3 kHz.
 
@@ -461,7 +465,7 @@ de 4 MB; para forçar, use `BANCOS=1`.
 - O compilador nunca deixa um bloco dividido entre dois bancos. As notas, a tabela e o FM têm que ficar nos primeiros 2 MB.
 - O jogo também pode usar essas janelas, fora de `msdk_som`: escreva em `msdk_janelas` os 4 bancos que ele quer, e o driver põe de volta quando acaba.
   Uma interrupção que entre durante `msdk_som` não pode ler por elas.
-- Custo medido no Genesis Plus GX: de 12,0% para 12,9% do quadro. ROM de até 4 MB não paga nada.
+- Custo medido no Genesis Plus GX: de 9,6% para 10,2% do quadro. ROM de até 4 MB não paga nada.
 
 | *Mega Blast* com os sons espalhados pela ROM inteira | Bytes no DAC iguais aos previstos |
 |---|---|
@@ -479,7 +483,7 @@ Isso funciona porque nada vem misturado: as 8 vozes só se juntam na hora em que
 o silêncio dela, e por isso ela volta no ponto certo. O canal de FM é calado desligando a saída dele nos dois lados. Custa duas instruções por voz.
 Num jogo, é só escrever a máscara em `msdk_mudo` (bits 0 a 7: amostras, 8 a 12: FM).
 
-Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.274 de 9.274 blocos de som iguais aos previstos.
+Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.265 de 9.265 blocos de som iguais aos previstos.
 
 ## O que falta para virar driver de jogo
 
@@ -517,7 +521,7 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
 
 ### Conta para mais vozes (calculado, não testado)
 
-Cada voz a mais custa 784 ciclos por quadro, 0,6% do 68000. Com 16 vozes a soma ficaria perto de 15%. O limite passa a ser o
+Cada voz tocando custa 784 ciclos por quadro, 0,6% do 68000. Com 16 vozes a soma ficaria perto de 15%. O limite passa a ser o
 volume de cada voz, porque todas dividem a mesma faixa de 0 a 255.
 
 ## Teste

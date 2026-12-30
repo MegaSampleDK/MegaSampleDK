@@ -6,7 +6,7 @@ GANHOS=1,.1675 BASE=0x18000 python3 ferramentas/compilador.py exemplo/musica.txt
 python3 demo/fm.py exemplo/musica-fm.bin saida/fm.bin "$(sed -n 's/^escala \([0-9.]*\).*/\1/p' saida/som.txt)" 1.5
 python3 demo/graficos.py saida
 z80asm -o saida/zf.bin demo/z80.asm
-m68k-linux-gnu-as -m68000 -I saida -o saida/inicio.o demo/inicio.s
+m68k-linux-gnu-as -m68000 -I saida -I driver -o saida/inicio.o demo/inicio.s
 m68k-linux-gnu-as -m68000 -o saida/graficos.o saida/graficos.s
 m68k-linux-gnu-gcc -m68000 -O2 -fomit-frame-pointer -ffreestanding -fno-builtin -fno-pic -fno-stack-protector -fno-tree-loop-distribute-patterns -Wall -Wno-builtin-declaration-mismatch -I saida -c -o saida/demo.o demo/demo.c
 m68k-linux-gnu-ld --no-check-sections --no-warn-rwx-segments --no-warn-execstack -T demo/demo.ld -o saida/demo.elf saida/inicio.o saida/demo.o saida/graficos.o

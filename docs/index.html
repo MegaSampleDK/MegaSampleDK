@@ -110,7 +110,7 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <p class="nota">Runs in an emulator inside this page. The bottom line of the demo is a live meter: how much of the console the sound and the video are using, DMA per frame and lost frames. It contains fast moving patterns and flashes on the beat. In the samples-only ROM, the green bar is the time the sound takes in each frame.</p>
 
 <h2>What you are hearing</h2>
-<p>The song <em>Mega Blast</em>: 8 sample voices and 5 FM channels. The compiler prepares every sound in advance, so the 68000 adds 4 samples with a single instruction and the Z80 never has to read the ROM. Sound takes about 10 to 13% of the frame.</p>
+<p>The song <em>Mega Blast</em>: 8 sample voices and 5 FM channels. The compiler prepares every sound in advance, so the 68000 adds 4 samples with a single instruction and the Z80 never has to read the ROM. Sound takes about 10% of the frame on average.</p>
 <p><a href="https://github.com/MegaSampleDK/MegaSampleDK">Source code and how it works</a> &middot; <a href="MegaBlast.bin" download>Demo ROM (1 MB)</a> &middot; <a href="MegaSampleDK-prova.bin" download>Samples-only ROM (1 MB)</a></p>
 <p><strong>Do you have a flashcart?</strong> It has been tested in three emulators, not yet on a real console. <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">Tell us how it went</a>.</p>
 
@@ -118,10 +118,10 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <div class="escolha">
 <a class="forte" href="https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur" target="_blank" rel="noopener">&#9654; Open the song in Chiptune Studio</a>
 <a href="MegaBlast.fur" download>Project (.fur, 1.3 MB)</a>
-<a href="MegaBlast.vgm" download>VGM (1.5 MB)</a>
-<a href="MegaBlast.vgz" download>VGZ (0.6 MB)</a>
+<a href="MegaBlast.vgm" download>VGM (2.3 MB)</a>
+<a href="MegaBlast.vgz" download>VGZ (1.5 MB)</a>
 </div>
-<p><strong>The .fur project only works in our <a href="https://lucniemann.github.io/chiptune-studio/" target="_blank" rel="noopener">Chiptune Studio</a></strong>, which runs in the browser with nothing to install. It does not open correctly in the regular Furnace: the song plays 4 samples on the DAC and samples on the PSG, which only exist in our version. The VGM and VGZ play in any VGM player with data stream support.</p>
+<p><strong>The .fur project only works in our <a href="https://lucniemann.github.io/chiptune-studio/" target="_blank" rel="noopener">Chiptune Studio</a></strong>, which runs in the browser with nothing to install. It does not open correctly in the regular Furnace: the song uses the &ldquo;MegaSampleDK&rdquo; Mega Drive (5 FM channels and 8 PCM channels, all mixed on the DAC), which only exists in our version. The VGM and VGZ play in any VGM player with data stream support.</p>
 
 <h2>Can I use it in my game?</h2>
 <p>You can already read, build and change everything (MIT license), but it is not a ready-made game driver yet: the SGDK library, game sound effects and importing songs from Furnace are still to be done. <a href="https://github.com/MegaSampleDK/MegaSampleDK#can-i-use-it-in-my-game-today">What works today and what is missing</a>.</p>
@@ -133,8 +133,8 @@ hr{border:0;border-top:1px solid var(--linha);margin:44px 0}
 <section lang="pt-BR">
 <h2>Em português</h2>
 <p>Oito amostras ao mesmo tempo no Mega Drive, misturadas ao vivo pelo 68000. Clique na tela lá em cima para abrir a demo aqui mesmo, num emulador. Com as setas você escolhe um canal; A cala, B deixa só ele tocando e C liga todos de novo (no teclado também). A última linha mostra quanto do console o som e o vídeo estão gastando.</p>
-<p>A música é a <em>Mega Blast</em>: 8 vozes de amostra e 5 canais de FM. O compilador deixa cada som pronto antes, então o 68000 soma 4 amostras com uma instrução só e o Z80 nunca precisa ler a ROM. O som gasta de 10 a 13% do quadro.</p>
-<p><strong>A música:</strong> <a href="https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur" target="_blank" rel="noopener">abra a Mega Blast no Chiptune Studio</a> ou baixe o <a href="MegaBlast.fur" download>projeto .fur</a>, o <a href="MegaBlast.vgm" download>VGM</a> ou o <a href="MegaBlast.vgz" download>VGZ</a>. <strong>O .fur só funciona no nosso <a href="https://lucniemann.github.io/chiptune-studio/" target="_blank" rel="noopener">Chiptune Studio</a></strong>, que roda no navegador, sem instalar nada. No Furnace normal ele não abre direito, porque a música toca 4 amostras no DAC e amostras no PSG, e isso só existe na nossa versão.</p>
+<p>A música é a <em>Mega Blast</em>: 8 vozes de amostra e 5 canais de FM. O compilador deixa cada som pronto antes, então o 68000 soma 4 amostras com uma instrução só e o Z80 nunca precisa ler a ROM. O som gasta cerca de 10% do quadro, em média.</p>
+<p><strong>A música:</strong> <a href="https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur" target="_blank" rel="noopener">abra a Mega Blast no Chiptune Studio</a> ou baixe o <a href="MegaBlast.fur" download>projeto .fur</a>, o <a href="MegaBlast.vgm" download>VGM</a> ou o <a href="MegaBlast.vgz" download>VGZ</a>. <strong>O .fur só funciona no nosso <a href="https://lucniemann.github.io/chiptune-studio/" target="_blank" rel="noopener">Chiptune Studio</a></strong>, que roda no navegador, sem instalar nada. No Furnace normal ele não abre direito, porque a música usa o Mega Drive &ldquo;MegaSampleDK&rdquo; (5 canais de FM e 8 de PCM, todos somados no DAC), que só existe na nossa versão.</p>
 <p><strong>Já dá para usar no meu jogo?</strong> O código está todo aberto (licença MIT), mas ainda não é um driver pronto: faltam a biblioteca para SGDK, os efeitos do jogo e a importação de músicas do Furnace. <a href="https://github.com/MegaSampleDK/MegaSampleDK#já-dá-para-usar-no-meu-jogo">O que funciona hoje e o que falta</a>.</p>
 <p><strong>Tem flashcart?</strong> A demo foi testada em três emuladores, ainda não num console de verdade. Baixe a <a href="MegaBlast.bin" download>ROM</a>, teste e <a href="https://github.com/MegaSampleDK/MegaSampleDK/issues">conte para nós</a>.</p>
 </section>

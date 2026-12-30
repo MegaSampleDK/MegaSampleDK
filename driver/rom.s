@@ -5,6 +5,7 @@
 	.set	LINHA, 0xFFFF8144		| linhas que faltam.w
 	.set	BLOC,  0xFFFF8146		| blocos ate a proxima linha.w
 	.set	VEZ,   0xFFFF8148		| qual dos quatro blocos do Z80 preencher.w
+	.set	GUARDA, 0xFFFF814A
 	.set	DADOS, 0x10000
 	.include "dados.inc"
 | ---- ROM maior que 4 MB (mapeador da SEGA, o do Super Street Fighter 2): cada voz de uma passada da soma le por uma janela de 512 KB.
@@ -136,7 +137,7 @@ som:	lea	0xA01F00,%a1
 	bne	sai
 | notas: a cada 6 blocos le uma linha
 	subq.w	#1,(BLOC).w
-	bpl.s	vozes
+	bpl	soma
 	move.w	#5,(BLOC).w
 	subq.w	#1,(LINHA).w
 	bpl.s	2f
@@ -157,95 +158,11 @@ som:	lea	0xA01F00,%a1
 4:	addq.l	#8,%a1
 	dbra	%d2,3b
 	move.l	%a0,(POSI).w
-| de onde cada voz le este bloco (acabou o som: le o silencio dela)
-vozes:	lea	(VOZ).w,%a4
-	movea.l	DADOS,%a3
-	movea.l	DADOS+12,%a6
-	lea	-32(%sp),%sp
-	movea.l	%sp,%a2
-	.if	BANCOS
-	lea	(BANC).w,%a1
-	move.l	#0x200000,%d5
-	.endif
-	moveq	#7,%d2
-1:	move.l	%a3,%d0
-	tst.w	4(%a4)
-	bne.s	5f
-	move.w	6(%a4),%d1			| acabou o trecho: o som continua em outro? (0 = nao)
-	beq.s	2f
-	move.l	0(%a6,%d1.w),(%a4)
-	move.l	4(%a6,%d1.w),4(%a4)
-5:	subq.w	#1,4(%a4)
-	move.l	(%a4),%d0
-	addi.l	#224,(%a4)
-2:
-	.if	BANCOS
-	BANCO
-	.endif
-	move.l	%d0,(%a2)+
-	lea	224(%a3),%a3
-	addq.l	#8,%a4
-	dbra	%d2,1b
-| ---- a soma: 4 amostras por instrucao. nunca passa de um byte para o outro porque o compilador garantiu 0..255
-	.if	BANCOS
-	TROCA	BANC
-	.endif
-	.set	k,0
-	movem.l	(%sp)+,%a0-%a3
-	.rept	56
-	move.l	(%a0)+,%d0
-	add.l	(%a1)+,%d0
-	add.l	(%a2)+,%d0
-	add.l	(%a3)+,%d0
-	move.l	%d0,(BUF+k).w
-	.set	k,k+4
-	.endr
-	.if	BANCOS
-	TROCA	BANC+4
-	.endif
-	movem.l	(%sp)+,%a0-%a3
-	lea	0xA01600,%a4
-	move.w	(VEZ).w,%d0
-	moveq	#1,%d1
-	and.w	%d0,%d1
-	adda.w	%d1,%a4
-	andi.w	#2,%d0
-	lsl.w	#8,%d0
-	adda.w	%d0,%a4
-	lea	0xA11100,%a6
-	.set	k,0
-	.rept	7
-	.set	j,k
-	.rept	8
-	move.l	(%a0)+,%d0
-	add.l	(%a1)+,%d0
-	add.l	(%a2)+,%d0
-	add.l	(%a3)+,%d0
-	add.l	%d0,(BUF+j).w
-	.set	j,j+4
-	.endr
-	move.w	#0x100,(%a6)			| para o Z80 so por ~32 bytes (meia amostra)
-9:	btst	#0,(%a6)
-	bne.s	9b
-	.rept	8
-	move.l	(BUF+k).w,%d0
-	movep.l	%d0,k*2(%a4)
-	.set	k,k+4
-	.endr
-	move.w	#0,(%a6)
-	.endr
-	.if	BANCOS
-	TROCA	msdk_janelas
-	.endif
-	lea	0xA01F00,%a1
-	adda.w	(VEZ).w,%a1
-	move.w	#0x100,(%a6)
-9:	btst	#0,(%a6)
-	bne.s	9b
-	move.b	#1,(%a1)
-	move.w	#0,(%a6)
-	addq.w	#1,(VEZ).w
-	andi.w	#3,(VEZ).w
+| a soma usa todos os registradores; a5 e do programa principal
+soma:	move.l	%a5,(GUARDA).w
+	.set	COM_FM, 0
+	.include "soma.s"
+	movea.l	(GUARDA).w,%a5
 sai:	rts
 vdp:	.word	0x8004,0x8144,0x8230,0x8300,0x8407,0x8578,0x8600,0x8700,0x8800,0x8900,0x8AFF,0x8B00,0x8C81,0x8D3F,0x8E00,0x8F02,0x9001,0x9100,0x9200
 vdpf:
