@@ -1,7 +1,11 @@
 | MegaSampleDK, demo: cabecalho, partida, interrupcoes e a rotina de som (8 amostras + FM)
 	.include "fm.inc"
 	.include "dados-demo.inc"
-	.set	BUF,   0xFFFF8000		| bloco em montagem (224 bytes)
+	.if	ALTA
+	.set	BUF,   0xFFFF8300		| bloco em montagem: 448 bytes
+	.else
+	.set	BUF,   0xFFFF8000		| bloco em montagem: 224 bytes
+	.endif
 	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, proximo trecho.w)
 	.set	POSI,  0xFFFF8140
 	.set	LINHA, 0xFFFF8144
@@ -270,7 +274,7 @@ fmja:	moveq	#0,%d0				| eventos
 3:	move.w	%d3,(MUDOF).w
 	move.b	%d1,(PRONTO).w
 	addq.b	#1,(PRONTO).w
-| vai para a lista do bloco, ate 8 escritas por parada do Z80, com um respiro entre as paradas
+| vai para a lista do bloco, ate 4 escritas por parada do Z80, com um respiro entre as paradas
 	lea	(ESCR).w,%a0
 	move.w	(VEZ).w,%d0
 	mulu.w	#0x300,%d0
@@ -278,7 +282,7 @@ fmja:	moveq	#0,%d0				| eventos
 	adda.w	%d0,%a1
 1:	tst.w	%d1
 	beq.s	vozes
-	moveq	#8,%d2
+	moveq	#4,%d2
 	cmp.w	%d2,%d1
 	bcc.s	2f
 	move.w	%d1,%d2
@@ -292,7 +296,7 @@ fmja:	moveq	#0,%d0				| eventos
 	SOLTA
 	tst.w	%d1
 	beq.s	vozes
-	moveq	#50,%d0
+	moveq	#40,%d0
 5:	dbra	%d0,5b
 	bra.s	1b
 	.set	COM_FM, 1

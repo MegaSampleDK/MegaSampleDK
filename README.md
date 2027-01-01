@@ -6,7 +6,7 @@ A compiler + driver that plays **8 samples at the same time** on the Mega Drive 
 
 ![Mega Blast, the MegaSampleDK demo for the Sega Mega Drive / Genesis](docs/imagens/demo.gif)
 
-**[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
+**[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [The same in high quality](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast-alta.bin) | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
 The song: [open it in Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [.fur project](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**only works in our [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, not in the regular Furnace) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (our song format: keeps the 8 PCM channels apart in the Chiptune Player; [description](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
 
@@ -25,6 +25,7 @@ Everything is here and free to use (MIT), but **it is not a ready-made game driv
 | Building the ROMs, reading and changing the code | works |
 | 8 sample voices + 5 FM channels with video running | works in the demo (`demo/`) |
 | Muting any channel | works in the demo |
+| Two sound qualities: normal (~10% of the 68000) and high (~16%) | works, tested in emulators |
 | ROMs larger than 4 MB, with bank switching | works, tested in emulators up to 16 MB |
 | Your own samples and notes | works, but the song has to be written as text (`musica.txt`) |
 | Your own FM music | not yet: the FM file of the demo was made for this song, and there is no converter here |
@@ -82,8 +83,11 @@ take one pass; 5 to 8 take two, because there are not enough address registers f
 The 68000 builds the block in its own RAM and copies it to Z80 RAM with `movep.l`, which writes 4 bytes to every other address. Blocks
 are interleaved in pairs: one on even addresses, the other on odd ones.
 
-The Z80 is stopped for only ~32 bytes at a time, about half a sample. The pace comes from the YM2612 **Timer A**
-(53,267 / 4 = 13,317 Hz), so a short stop makes one sample jitter and does not delay the music.
+The Z80 is stopped for only 8 samples at a time, for about a seventh of a sample. The pace comes from the YM2612 **Timer A**
+(53,267 / 4 = 13,317 Hz), so a short stop makes one sample jitter and does not delay the music. The DAC register is always left
+selected, so the sample goes out as soon as the timer fires.
+
+Jitter matters: a sample that comes out late is also noise. In the first version it made more noise than the rounding did.
 
 **A nice consequence:** the Z80 never reads the ROM. The classic problem of it fighting video DMA for the bus goes away.
 
@@ -98,21 +102,45 @@ Test song: 135.6 s, 8 voices, 55 samples, 7 or 8 voices sounding together 30% of
 
 | | |
 |---|---|
-| Everything, with FM, in the demo: notes, sum, copy and bus waits | **9.6%** of the frame on average (5% to 14%, depending on how many voices play) |
-| The same when all 8 voices were always added | 12.0% on average |
-| DAC bytes identical to the prediction | **1,996,804 of 1,996,804** |
-| Gaps longer than 2 samples | none |
-| Timing jitter | standard deviation of 8.8% of a sample |
-| Sound data in ROM | 881 KB (207 variants) + 10.6 KB of notes |
-| Signal-to-noise of the sum | 29 dB (premixed in 8-bit: 39 dB) |
+| Everything, with FM, in the demo: notes, sum, copy and bus waits | **9.9%** of the frame on average, 15% with most voices playing (high quality: **15.6%** and 22%) |
+| The same when all 8 voices were always added | 12.0% on average (older version) |
+| DAC bytes identical to the prediction | **1,996,745 of 1,996,745** (high quality: 1,996,828 of 1,996,828) |
+| Gaps longer than 2 samples | 2 in 2 million (high quality: none) |
+| Sound data in ROM | 881 KB (207 variants) + 10.6 KB of notes (high quality: 1,809 KB) |
 
 Measured in Genesis Plus GX. **It has not been tested on a real console yet.**
+
+## Normal or high quality
+
+```
+sh compilar-demo.sh                     # normal
+QUALIDADE=alta sh compilar-demo.sh      # high quality
+```
+
+In **normal** quality each sound is stored in 8 bits, so the sum carries up to 8 rounding errors. In **high** quality the sounds are stored
+in 16 bits and only the sum is rounded to the 8 bits of the DAC, which is the best the DAC can do. The 68000 then adds 2 samples per
+instruction instead of 4. The DAC, the rate (13.3 kHz) and the Z80 program are the same.
+
+| *Mega Blast*, whole song with FM and video | First version | Normal | High |
+|---|---|---|---|
+| 68000 used by sound, average | 9.8% | **9.9%** | **15.6%** |
+| 68000 used by sound, with most voices playing | 14.5% | 15% | 22% |
+| Sound data in ROM | 903 KB | 903 KB | 1,810 KB |
+| Signal above the noise: rounding only | 28.0 dB | 28.0 dB | 34.8 dB |
+| Signal above the noise: rounding + jitter | 24.5 dB | **26.9 dB** | **31.0 dB** |
+
+Use normal in a heavy game, high in openings, menus, demos and light games. The choice is made when building: the driver reads it from the
+`.inc` file the compiler writes. High quality needs a 448-byte buffer in RAM instead of 224.
+
+The noise was calculated from the log of Genesis Plus GX: the value and the exact time of every byte on the DAC, compared with the ideal sum.
+It is not a recording. A real console can have a different jitter.
+
 
 ## The alternatives, compared on the same song
 
 | Approach | ROM | 68000 | When to use it |
 |---|---|---|---|
-| **Packed sum (this one)** | 881 KB; grows with the *sounds* | ~10% | long songs, or several songs sharing sounds |
+| **Packed sum (this one)** | 881 KB (high: 1,809 KB); grows with the *sounds* | ~10% (high: ~16%) | long songs, or several songs sharing sounds |
 | Premix everything, 8-bit | 1,746 KB; grows with *time* (13 KB/s) | ~0% | jingles, intros |
 | Premix everything, 4-bit (ADPCM) | ~873 KB (6.5 KB/s) | ~0% | short looping songs; XGM2 can already play this today |
 | Add all 8 on the Z80 | smaller | ~0% | does not fit at 13 kHz |
@@ -123,7 +151,7 @@ different. If a single voice changes, the whole chunk is a new one. It may pay o
 ## Running it
 
 ```
-sh compilar.sh      # creates saida/megasampledk.bin
+sh compilar.sh      # creates saida/megasampledk.bin (QUALIDADE=alta in front: high quality)
 ```
 
 It needs Python 3 (numpy, scipy), `z80asm` and `binutils-m68k-linux-gnu`. The green bar at the top of the screen is the 68000 time
@@ -153,15 +181,15 @@ per frame. The bottom line is a live meter: % of the frame used by sound and by 
 
 | Measured in Genesis Plus GX, over the whole song and its loop | |
 |---|---|
-| Sound: 8 samples + FM, in the video interrupt | 9.6% of the frame on average, 14% with most voices playing |
-| Sound + video in the heaviest scenes | ~71 to 74% of the frame on average |
-| Lost frames | 10 in 8,600 |
-| DAC bytes identical to the prediction | 1,900,277 of 1,900,277 |
-| FM writes in the right order and block | 29,404 of 29,404 |
-| Gaps longer than 2 samples | 73 in 1.9 million; the longest is 2.7 samples |
+| Sound: 8 samples + FM, in the video interrupt | 9.9% of the frame on average, 15% with most voices playing (high quality: 15.6% and 22%) |
+| Sound + video in the heaviest scenes | ~71 to 74% of the frame on average (high quality: ~72 to 75%, with the 3D object updating a little less often) |
+| Lost frames | 10 in 8,300, in both qualities |
+| DAC bytes identical to the prediction | 1,901,673 of 1,901,673 (high: 1,902,043 of 1,902,043) |
+| FM writes in the right order and block | 29,408 of 29,408, in both |
+| Gaps longer than 2 samples | 63 in 1.9 million, the longest is 2.8 samples (high: 4, the longest is 2.2) |
 
-Checked again in BlastEm, which is stricter about timing: 1,900,579 of 1,900,579 DAC bytes and 29,404 of 29,404 FM writes identical in
-the demo, and 1,996,842 of 1,996,842 DAC bytes in the proof ROM. The balance between FM and samples is within 0 to 1.1 dB of the original
+Checked again in BlastEm, which is stricter about timing: 1,901,968 of 1,901,968 DAC bytes and 29,408 of 29,408 FM writes identical in
+the demo (high quality: 1,902,251 of 1,902,251 and 29,408 of 29,408), and the proof ROM is also 100% identical in both qualities. The balance between FM and samples is within 0 to 1.1 dB of the original
 Furnace project (60 Hz to 2.5 kHz). Above ~5 kHz the samples are duller than in the project, because of the 13.3 kHz rate.
 
 The screen runs at 60 frames per second. The 3D object uses only the time left in each frame, so it updates 20 to 25 times per second.
@@ -191,7 +219,7 @@ sounds go past 4 MB; force it with `BANCOS=1`.
 - The compiler never leaves a block across two banks. The notes, the table and the FM must stay in the first 2 MB.
 - The game can use those windows too, outside `msdk_som`: write the 4 banks it wants to `msdk_janelas` and the driver restores them when it finishes.
   An interrupt that fires during `msdk_som` must not read through them.
-- Measured cost in Genesis Plus GX: 9.6% → 10.2% of the frame. ROMs up to 4 MB pay nothing.
+- Measured cost in Genesis Plus GX: 9.9% → 10.4% of the frame (high quality: 15.6% → 16.4%). ROMs up to 4 MB pay nothing.
 
 | *Mega Blast* with its sounds spread over the whole ROM | Bytes on the DAC identical to the prediction |
 |---|---|
@@ -209,7 +237,7 @@ This works because nothing is premixed: the 8 voices only meet when the 68000 ad
 silence instead, so it comes back at the right point. An FM channel is muted by turning off its left and right outputs. Costs two instructions per voice.
 In a game, write the mask to `msdk_mudo` (bits 0-7: samples, 8-12: FM).
 
-Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 9,265 of 9,265 sound blocks identical to the prediction.
+Tested in Genesis Plus GX with 20 changes of mask and the loop of the song: 8,767 of 8,767 sound blocks identical to the prediction (high quality: 8,788 of 8,788).
 
 ## What is missing to become a game driver
 
@@ -233,17 +261,18 @@ In order. A step is only done when its test passes.
 7. **VGM / XGM / Furnace input.** Read the samples from the DAC and PSG streams and build the 8 voices.
 8. **Saving ROM.** Choose which voice plays each note to repeat fewer variants; share variants between songs; half rate for bass
    sounds; premix two voices that always play together.
-9. **Quality.** Spread the rounding error of the variants better, which is what separates 29 dB from 39 dB.
+9. **Quality.** What is left is jitter (the Z80 waits for the timer in steps of 21 cycles, and the 68000 still stops it during the sum)
+   and the 13.3 kHz rate, which cuts everything above 6.6 kHz.
 10. **PAL.** It runs at 50 frames per second: it needs bigger blocks or two calls on some frames.
 
 ### Rules that must not be broken
 
 - The sum of the 8 offsets is constant. A stopped voice reads **its own silence** (its offset), never zero.
-- Every piece of sound starts at an even address and its size is a multiple of 224. The end of a piece can point to the next one.
+- Every piece of sound starts at an even address and its size is a multiple of 224 samples. The end of a piece can point to the next one.
 - The compiler **fails** if the sum leaves 0..255. Never leave that for the console to solve.
-- Stop the Z80 for less than one sample at a time.
+- Stop the Z80 for as short as possible (`PARADA` in `driver/soma.s`): every stop makes the rhythm shake, and that is noise.
 - `msdk_som` cannot be entered twice: the frame interrupt may arrive while it is still running (there is a lock for that).
-- After changing the driver, run `teste/confere.py`: it must give 100%.
+- After changing the driver, run `teste/confere.py`: it must give 100%, in both qualities.
 
 ### More voices (calculated, not tested)
 
@@ -281,7 +310,7 @@ Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ain
 
 ![Mega Blast, a demo do MegaSampleDK para Mega Drive](docs/imagens/cenas.png)
 
-**[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
+**[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [A mesma em alta qualidade](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast-alta.bin) | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
 A música: [abrir no Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [projeto .fur](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**só funciona no nosso [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, não no Furnace normal) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (nosso formato de música: guarda os 8 canais de PCM separados no Chiptune Player; [descrição](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
 
@@ -300,6 +329,7 @@ Está tudo aqui e o uso é livre (MIT), mas **ainda não é um driver de jogo pr
 | Montar as ROMs, ler e mudar o código | funciona |
 | 8 vozes de amostra + 5 canais de FM com vídeo rodando | funciona na demo (`demo/`) |
 | Calar qualquer canal | funciona na demo |
+| Duas qualidades de som: normal (~10% do 68000) e alta (~16%) | funciona, testado em emuladores |
 | ROM maior que 4 MB, com troca de bancos | funciona, testado em emuladores até 16 MB |
 | Suas amostras e notas | funciona, mas a música tem que ser escrita em texto (`musica.txt`) |
 | Sua música em FM | ainda não: o arquivo de FM da demo foi feito para esta música, e não há conversor aqui |
@@ -356,8 +386,11 @@ constante. Até 4 vozes, uma passada; de 5 a 8, duas, porque não há registrado
 O 68000 monta o bloco na RAM dele e copia para a RAM do Z80 com `movep.l`, que grava 4 bytes pulando de 2 em 2. Os blocos ficam
 intercalados dois a dois: um nos endereços pares, outro nos ímpares.
 
-O Z80 fica parado só ~32 bytes por vez, cerca de meia amostra. O ritmo vem do **Timer A** do YM2612 (53.267 / 4 = 13.317 Hz), então
-uma parada curta treme uma amostra e não atrasa a música.
+O Z80 fica parado só 8 amostras por vez, cerca de um sétimo de uma amostra. O ritmo vem do **Timer A** do YM2612
+(53.267 / 4 = 13.317 Hz), então uma parada curta treme uma amostra e não atrasa a música. O registrador do DAC fica sempre escolhido:
+a amostra sai logo que o timer avisa.
+
+O tremor importa: amostra que sai atrasada também é chiado. Na primeira versão ele fazia mais ruído que o arredondamento.
 
 **Consequência boa:** o Z80 nunca lê a ROM. Some o problema clássico de ele disputar o barramento com o DMA de vídeo.
 
@@ -372,21 +405,45 @@ Música de teste: 135,6 s, 8 vozes, 55 amostras, 7 ou 8 vozes soando juntas em 3
 
 | | |
 |---|---|
-| Tudo, com FM, na demo: notas, soma, cópia e espera do barramento | **9,6%** do quadro em média (de 5% a 14%, conforme quantas vozes tocam) |
-| O mesmo quando as 8 vozes eram sempre somadas | 12,0% em média |
-| Bytes no DAC iguais aos previstos | **1.996.804 de 1.996.804** |
-| Pausas maiores que 2 amostras | nenhuma |
-| Tremor do ritmo | desvio de 8,8% de uma amostra |
-| Sons na ROM | 881 KB (207 variantes) + 10,6 KB de notas |
-| Sinal/ruído da soma | 29 dB (misturando antes, em 8 bits: 39 dB) |
+| Tudo, com FM, na demo: notas, soma, cópia e espera do barramento | **9,9%** do quadro em média, 15% com quase todas as vozes tocando (alta: **15,6%** e 22%) |
+| O mesmo quando as 8 vozes eram sempre somadas | 12,0% em média (versão antiga) |
+| Bytes no DAC iguais aos previstos | **1.996.745 de 1.996.745** (alta: 1.996.828 de 1.996.828) |
+| Pausas maiores que 2 amostras | 2 em 2 milhões (alta: nenhuma) |
+| Sons na ROM | 881 KB (207 variantes) + 10,6 KB de notas (alta: 1.809 KB) |
 
 Medido no Genesis Plus GX. **Ainda não foi testado em console de verdade.**
+
+## Qualidade normal ou alta
+
+```
+sh compilar-demo.sh                     # normal
+QUALIDADE=alta sh compilar-demo.sh      # alta
+```
+
+Na qualidade **normal** cada som é guardado em 8 bits, então a soma carrega até 8 erros de arredondamento. Na **alta** os sons ficam em
+16 bits e só a soma é arredondada para os 8 bits do DAC, que é o melhor que ele consegue. O 68000 passa a somar 2 amostras por instrução,
+em vez de 4. O DAC, a taxa (13,3 kHz) e o programa do Z80 são os mesmos.
+
+| *Mega Blast*, música inteira com FM e vídeo | Primeira versão | Normal | Alta |
+|---|---|---|---|
+| 68000 gasto com som, média | 9,8% | **9,9%** | **15,6%** |
+| 68000 gasto com som, com quase todas as vozes | 14,5% | 15% | 22% |
+| Sons na ROM | 903 KB | 903 KB | 1.810 KB |
+| Sinal acima do ruído: só o arredondamento | 28,0 dB | 28,0 dB | 34,8 dB |
+| Sinal acima do ruído: arredondamento + tremor | 24,5 dB | **26,9 dB** | **31,0 dB** |
+
+Use a normal em jogo pesado e a alta em abertura, menu, demo e jogo leve. A escolha é feita ao compilar: o driver lê do arquivo `.inc` que
+o compilador grava. A alta precisa de 448 bytes de RAM para montar o bloco, em vez de 224.
+
+O ruído foi calculado pelo registro do Genesis Plus GX: o valor e a hora exata de cada byte no DAC, comparados com a soma ideal. Não é
+gravação. Num console de verdade o tremor pode ser outro.
+
 
 ## As alternativas, comparadas na mesma música
 
 | Caminho | ROM | 68000 | Quando usar |
 |---|---|---|---|
-| **Soma empacotada (este)** | 881 KB; cresce com os *sons* | ~10% | música longa, ou várias músicas com os mesmos sons |
+| **Soma empacotada (este)** | 881 KB (alta: 1.809 KB); cresce com os *sons* | ~10% (alta: ~16%) | música longa, ou várias músicas com os mesmos sons |
 | Misturar tudo antes, 8 bits | 1.746 KB; cresce com o *tempo* (13 KB/s) | ~0% | vinheta, abertura |
 | Misturar tudo antes, 4 bits (ADPCM) | ~873 KB (6,5 KB/s) | ~0% | música curta em loop; o XGM2 já toca isso hoje |
 | Somar as 8 no Z80 | menor | ~0% | não cabe a 13 kHz |
@@ -397,7 +454,7 @@ Misturar antes e **reaproveitar trechos repetidos** foi a primeira ideia, e nest
 ## Rodar
 
 ```
-sh compilar.sh      # gera saida/megasampledk.bin
+sh compilar.sh      # gera saida/megasampledk.bin (QUALIDADE=alta na frente: alta qualidade)
 ```
 
 Precisa de Python 3 (numpy, scipy), `z80asm` e `binutils-m68k-linux-gnu`. A faixa verde no alto da tela é o tempo do 68000 gasto
@@ -427,15 +484,15 @@ por quadro. A última linha é um medidor ao vivo: % do quadro gasto com som e c
 
 | Medido no Genesis Plus GX, na música inteira e na volta dela | |
 |---|---|
-| Som: 8 amostras + FM, na interrupção de vídeo | 9,6% do quadro em média, 14% com quase todas as vozes tocando |
-| Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média |
-| Quadros perdidos | 10 em 8.600 |
-| Bytes no DAC iguais aos previstos | 1.900.277 de 1.900.277 |
-| Escritas de FM na ordem e no bloco certos | 29.404 de 29.404 |
-| Pausas maiores que 2 amostras | 73 em 1,9 milhão; a maior tem 2,7 amostras |
+| Som: 8 amostras + FM, na interrupção de vídeo | 9,9% do quadro em média, 15% com quase todas as vozes tocando (alta: 15,6% e 22%) |
+| Som + vídeo nas cenas mais pesadas | ~71 a 74% do quadro em média (alta: ~72 a 75%, com o objeto 3D atualizando um pouco menos vezes) |
+| Quadros perdidos | 10 em 8.300, nas duas qualidades |
+| Bytes no DAC iguais aos previstos | 1.901.673 de 1.901.673 (alta: 1.902.043 de 1.902.043) |
+| Escritas de FM na ordem e no bloco certos | 29.408 de 29.408, nas duas |
+| Pausas maiores que 2 amostras | 63 em 1,9 milhão, a maior com 2,8 amostras (alta: 4, a maior com 2,2) |
 
-Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.900.579 de 1.900.579 bytes no DAC e 29.404 de 29.404 escritas de FM
-iguais na demo, e 1.996.842 de 1.996.842 bytes no DAC na ROM de prova. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
+Conferido de novo no BlastEm, que é mais rigoroso com o tempo: 1.901.968 de 1.901.968 bytes no DAC e 29.408 de 29.408 escritas de FM
+iguais na demo (alta: 1.902.251 de 1.902.251 e 29.408 de 29.408), e a ROM de prova também é 100% igual nas duas qualidades. O equilíbrio entre FM e amostras fica de 0 a 1,1 dB do projeto
 original do Furnace (60 Hz a 2,5 kHz). Acima de ~5 kHz as amostras são mais abafadas que no projeto, por causa da taxa de 13,3 kHz.
 
 A tela anda a 60 quadros por segundo. O objeto 3D usa só o tempo que sobra em cada quadro, então ele se atualiza de 20 a 25 vezes por
@@ -465,7 +522,7 @@ de 4 MB; para forçar, use `BANCOS=1`.
 - O compilador nunca deixa um bloco dividido entre dois bancos. As notas, a tabela e o FM têm que ficar nos primeiros 2 MB.
 - O jogo também pode usar essas janelas, fora de `msdk_som`: escreva em `msdk_janelas` os 4 bancos que ele quer, e o driver põe de volta quando acaba.
   Uma interrupção que entre durante `msdk_som` não pode ler por elas.
-- Custo medido no Genesis Plus GX: de 9,6% para 10,2% do quadro. ROM de até 4 MB não paga nada.
+- Custo medido no Genesis Plus GX: de 9,9% para 10,4% do quadro (alta: de 15,6% para 16,4%). ROM de até 4 MB não paga nada.
 
 | *Mega Blast* com os sons espalhados pela ROM inteira | Bytes no DAC iguais aos previstos |
 |---|---|
@@ -483,7 +540,7 @@ Isso funciona porque nada vem misturado: as 8 vozes só se juntam na hora em que
 o silêncio dela, e por isso ela volta no ponto certo. O canal de FM é calado desligando a saída dele nos dois lados. Custa duas instruções por voz.
 Num jogo, é só escrever a máscara em `msdk_mudo` (bits 0 a 7: amostras, 8 a 12: FM).
 
-Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 9.265 de 9.265 blocos de som iguais aos previstos.
+Testado no Genesis Plus GX com 20 trocas de máscara e a volta da música: 8.767 de 8.767 blocos de som iguais aos previstos (alta: 8.788 de 8.788).
 
 ## O que falta para virar driver de jogo
 
@@ -507,17 +564,18 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
 7. **Entrada de VGM / XGM / Furnace.** Ler as amostras dos fluxos de DAC e de PSG e montar as 8 vozes.
 8. **Economia de ROM.** Escolher em que voz cada nota toca para repetir menos variantes; usar a mesma variante em várias músicas; meia
    taxa para graves; juntar antes duas vozes que sempre tocam juntas.
-9. **Qualidade.** Distribuir melhor o erro de arredondamento das variantes, que é o que separa os 29 dB dos 39 dB.
+9. **Qualidade.** O que sobra é o tremor (o Z80 espera o timer em passos de 21 ciclos, e o 68000 ainda o para durante a soma) e a taxa
+   de 13,3 kHz, que corta tudo acima de 6,6 kHz.
 10. **PAL.** São 50 quadros por segundo: precisa de blocos maiores ou de duas chamadas em alguns quadros.
 
 ### Regras que não podem quebrar
 
 - A soma dos 8 deslocamentos é constante. Uma voz parada lê o **silêncio dela** (o próprio deslocamento), nunca zero.
-- Todo trecho de som começa em endereço par e tem tamanho múltiplo de 224. O fim de um trecho pode apontar para o próximo.
+- Todo trecho de som começa em endereço par e tem tamanho múltiplo de 224 amostras. O fim de um trecho pode apontar para o próximo.
 - O compilador **falha** se a soma sair de 0..255. Nunca deixar isso para o console resolver.
-- Parar o Z80 por menos de uma amostra de cada vez.
+- Parar o Z80 pelo menor tempo possível (`PARADA` em `driver/soma.s`): toda parada treme o ritmo, e isso é chiado.
 - `msdk_som` não pode entrar duas vezes: a interrupção de quadro pode chegar com ela ainda rodando (há uma trava para isso).
-- Depois de mexer no driver, rodar `teste/confere.py`: tem que dar 100%.
+- Depois de mexer no driver, rodar `teste/confere.py`: tem que dar 100%, nas duas qualidades.
 
 ### Conta para mais vozes (calculado, não testado)
 

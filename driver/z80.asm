@@ -24,6 +24,8 @@
         ld (4000h),a
         ld a,15h
         ld (4001h),a
+        ld a,2ah                ; fica sempre escolhido: a amostra sai logo que o timer avisa
+        ld (4000h),a
 bloco:  ld d,1fh
 espera: ld a,(de)               ; o 68000 ja entregou?
         or a
@@ -36,20 +38,24 @@ espera: ld a,(de)               ; o 68000 ja entregou?
         and 1
         ld l,a
         ld b,224
-amostra: ld a,(4000h)           ; Timer A venceu?
+        ld c,e                  ; guarda o numero do bloco: de olha o timer
+        ld de,4000h
+amostra: ld a,(de)               ; Timer A venceu? (volta curta, de 21 ciclos: quanto antes perceber, menos o ritmo treme)
         rrca
-        jr nc,amostra
+        jp nc,amostra
+        ld a,(hl)               ; primeiro o som: o registrador do DAC ja esta escolhido
+        ld (4001h),a
         ld a,27h
         ld (4000h),a
         ld a,15h                ; zera o aviso e deixa o timer rodando
         ld (4001h),a
         ld a,2ah
         ld (4000h),a
-        ld a,(hl)
-        ld (4001h),a
         inc hl
         inc hl
         djnz amostra
+        ld e,c
+        ld d,1fh
         xor a
         ld (de),a               ; bloco livre
         ld a,e

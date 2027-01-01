@@ -1,4 +1,5 @@
 #!/bin/sh
+# QUALIDADE=alta sh compilar-demo.sh: menos chiado, com mais ROM e mais 68000
 # Demo com video. Alem do que compilar.sh pede: gcc-m68k-linux-gnu e python3-pil
 set -e
 cd "$(dirname "$0")"; mkdir -p saida

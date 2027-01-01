@@ -1,5 +1,4 @@
 | MegaSampleDK, prova: 8 vozes de amostra somadas pelo 68000 com soma empacotada (4 amostras por instrucao)
-	.set	BUF,   0xFFFF8000		| bloco em montagem (224 bytes)
 	.set	VOZ,   0xFFFF8100		| 8 x (ponteiro.l, blocos que faltam.w, livre.w)
 	.set	POSI,  0xFFFF8140		| ponteiro das notas
 	.set	LINHA, 0xFFFF8144		| linhas que faltam.w
@@ -8,6 +7,11 @@
 	.set	GUARDA, 0xFFFF814A
 	.set	DADOS, 0x10000
 	.include "dados.inc"
+	.if	ALTA
+	.set	BUF,   0xFFFF8300		| bloco em montagem: 448 bytes
+	.else
+	.set	BUF,   0xFFFF8000		| bloco em montagem: 224 bytes
+	.endif
 | ---- ROM maior que 4 MB (mapeador da SEGA, o do Super Street Fighter 2): cada voz de uma passada da soma le por uma janela de 512 KB.
 | A troca custa so escrever 4 registradores por passada. O jogo pode usar as janelas fora de msdk_som: ele guarda em msdk_janelas
 | os bancos que quer em 200000, 280000, 300000 e 380000, e o driver poe de volta quando acaba.

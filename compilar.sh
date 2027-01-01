@@ -1,4 +1,5 @@
 #!/bin/sh
+# QUALIDADE=alta sh compilar.sh: menos chiado, com mais ROM e mais 68000
 # precisa de: python3 com numpy e scipy, z80asm, binutils-m68k-linux-gnu   (Debian/Ubuntu: apt install z80asm binutils-m68k-linux-gnu python3-numpy python3-scipy)
 set -e
 cd "$(dirname "$0")"; mkdir -p saida
