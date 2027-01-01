@@ -8,13 +8,33 @@ A compiler + driver that plays **8 samples at the same time** on the Mega Drive 
 
 **[Play it in your browser](https://megasampledk.github.io/MegaSampleDK/)** | **[Download the demo ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [The same in high quality](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast-alta.bin) | [Samples-only ROM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Video with sound](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
-The song: [open it in Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [.fur project](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**only works in our [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, not in the regular Furnace) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (our song format: keeps the 8 PCM channels apart in the Chiptune Player; [description](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
+The song: [open it in Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [.fur project](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**only works in our [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, not in the regular Furnace) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (our song format: keeps the sample channels apart in the Chiptune Player; [description](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
 
 This is an early proof of concept. It has been tested in three emulators, **not yet on a real console**: if you have a flashcart, please
 try it and [tell us](https://github.com/MegaSampleDK/MegaSampleDK/issues) how it went (console model, a photo of the bottom line and, if possible, a recording).
 
 This repository starts with a **working proof**: a ROM that plays the 8 sample voices of the song *Mega Blast* (2:15) using about
 **10% of the 68000**. What is missing is turning it into a game driver (FM, PSG, sound effects). The path is at the end of this section.
+
+## Where to put each sample: PSG or DAC
+
+**Samples on the PSG sound better than on the DAC. Use the three PSG square channels for melodies, and the DAC for drums and percussion.**
+
+On the DAC, all sample channels share the same 8 bits and the same rate, so each one gets quieter and duller as you add more. On the PSG, each
+channel has its own output and its own rate. The Chiptune Studio system and the song files (.fur, .vgm, .msdk) use **5 channels on the DAC and 3 on
+the PSG**. The PSG noise channel is not used: on a real console it stays silent when it is fed samples.
+
+The ROMs on this page are older: they still play all 8 voices on the DAC. The same ROM with only the 5 DAC voices of the new layout, measured
+in Genesis Plus GX (the 3 PSG voices are not in this ROM yet, so their cost is not counted):
+
+| *Mega Blast*, normal quality | 8 voices on the DAC | 5 voices on the DAC |
+|---|---|---|
+| 68000 used by sound, average | 9.9% | **7.7%** |
+| Level of each sample | 0 dB | **+3.4 dB** |
+| Signal above the noise (rounding only) | 28.0 dB | **32.2 dB** |
+
+In the song files the DAC runs at 17.8 kHz instead of 13.3 kHz, which brings back treble, and the PSG is about 4.6 dB louder than it would be on the
+console, compared with the FM and the DAC.
 
 ## Can I use it in my game today?
 
@@ -253,12 +273,12 @@ In order. A step is only done when its test passes.
    one write per sample, going back to register 2Ah afterwards.
    *Done when:* 5 FM channels play along and the jitter does not increase.
    *Status:* works in the demo, in the emulator (`demo/z80.asm`, `demo/inicio.s`). Console still to be tested.
-4. **PSG.** The 68000 writes directly to `C00011`. The PSG is **free**: all 8 voices come out of the DAC.
+4. **PSG.** The 68000 writes directly to `C00011`. In the current ROMs the PSG is **free**: all 8 voices come out of the DAC. Next: 5 voices on the DAC and 3 on the PSG, as in the song files.
 5. **Game sound effects.** Reserve one or two voices. The compiler treats each effect as a variant and sets aside its share of the
    0 to 255 range, so any effect can start at any time without overflowing.
    *Done when:* firing every effect at any point never goes above 255.
 6. **SGDK library.** `MSDK_init`, `MSDK_play`, `MSDK_stop`, `MSDK_sfx`, `MSDK_frame` (once per frame).
-7. **VGM / XGM / Furnace input.** Read the samples from the DAC and PSG streams and build the 8 voices.
+7. **VGM / XGM / Furnace input.** Read the samples from the DAC and PSG streams and build the voices.
 8. **Saving ROM.** Choose which voice plays each note to repeat fewer variants; share variants between songs; half rate for bass
    sounds; premix two voices that always play together.
 9. **Quality.** What is left is jitter (the Z80 waits for the timer in steps of 21 cycles, and the 68000 still stops it during the sum)
@@ -312,13 +332,33 @@ Compilador + driver para tocar **8 amostras ao mesmo tempo** no Mega Drive e ain
 
 **[Abrir no navegador](https://megasampledk.github.io/MegaSampleDK/)** | **[Baixar a ROM da demo](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.bin)** | [A mesma em alta qualidade](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast-alta.bin) | [ROM só com as amostras](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaSampleDK-prova.bin) | [Vídeo com som](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.mp4)
 
-A música: [abrir no Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [projeto .fur](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**só funciona no nosso [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, não no Furnace normal) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (nosso formato de música: guarda os 8 canais de PCM separados no Chiptune Player; [descrição](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
+A música: [abrir no Chiptune Studio](https://lucniemann.github.io/registro-gamer/chiptune-player/tracker.html?abrir=https://megasampledk.github.io/MegaSampleDK/MegaBlast.fur) | [VGM](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgm) | [VGZ](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.vgz) | [projeto .fur](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.fur) (**só funciona no nosso [Chiptune Studio](https://lucniemann.github.io/chiptune-studio/)**, não no Furnace normal) | [.msdk](https://github.com/MegaSampleDK/MegaSampleDK/raw/main/docs/MegaBlast.msdk) (nosso formato de música: guarda os canais de amostra separados no Chiptune Player; [descrição](https://github.com/LucNiemann/furnace/blob/registro-gamer/doc/7-systems/msdk.md))
 
 Isto é uma prova de conceito, ainda no começo. Foi testada em três emuladores, **ainda não num console de verdade**: se você tem
 flashcart, teste e [conte para nós](https://github.com/MegaSampleDK/MegaSampleDK/issues) como foi (modelo do console, foto da última linha da tela e, se der, uma gravação).
 
 Este repositório começa com uma **prova que funciona**: uma ROM que toca as 8 vozes de amostra da música *Mega Blast*, de 2:15, gastando
 cerca de **10% do 68000**. Falta transformar isso em driver de jogo (FM, PSG, efeitos). O caminho está no fim.
+
+## Onde pôr cada amostra: PSG ou DAC
+
+**Amostra no PSG tem qualidade superior à do DAC. Use os três canais de onda quadrada do PSG para melodias, e o DAC para bateria e percussão.**
+
+No DAC, todos os canais de amostra dividem os mesmos 8 bits e a mesma taxa, então cada um fica mais baixo e mais abafado quanto mais canais houver.
+No PSG, cada canal tem a própria saída e a própria taxa. O sistema do Chiptune Studio e os arquivos da música (.fur, .vgm, .msdk) usam **5 canais no
+DAC e 3 no PSG**. O canal de ruído do PSG não entra: no console ele fica mudo quando recebe amostras.
+
+As ROMs desta página são mais antigas: ainda tocam as 8 vozes no DAC. A mesma ROM só com as 5 vozes de DAC da divisão nova, medida no Genesis
+Plus GX (as 3 vozes do PSG ainda não estão nessa ROM, então o custo delas não entra na conta):
+
+| *Mega Blast*, qualidade normal | 8 vozes no DAC | 5 vozes no DAC |
+|---|---|---|
+| 68000 gasto com o som, média | 9,9% | **7,7%** |
+| Nível de cada amostra | 0 dB | **+3,4 dB** |
+| Sinal acima do chiado (só arredondamento) | 28,0 dB | **32,2 dB** |
+
+Nos arquivos da música o DAC roda a 17,8 kHz em vez de 13,3, o que devolve agudos, e o PSG está cerca de 4,6 dB mais alto do que ficaria no
+console, comparado com o FM e o DAC.
 
 ## Já dá para usar no meu jogo?
 
@@ -556,12 +596,12 @@ Na ordem. Cada etapa só fecha com o teste dela passando.
    sobra tempo para uma escrita por amostra, voltando depois ao registrador 2Ah.
    *Pronto quando:* 5 canais de FM tocam junto e o tremor do ritmo não aumenta.
    *Situação:* funciona na demo, no emulador (`demo/z80.asm`, `demo/inicio.s`). Falta testar no console.
-4. **PSG.** O 68000 escreve direto em `C00011`. O PSG fica **livre**: as 8 vozes saem todas pelo DAC.
+4. **PSG.** O 68000 escreve direto em `C00011`. Nas ROMs de hoje o PSG fica **livre**: as 8 vozes saem todas pelo DAC. Próximo passo: 5 vozes no DAC e 3 no PSG, como nos arquivos da música.
 5. **Efeitos do jogo.** Reservar uma ou duas vozes. O compilador trata cada efeito como uma variante e separa a faixa dela na conta
    de 0 a 255. Assim qualquer efeito pode entrar a qualquer hora sem estourar.
    *Pronto quando:* disparar todos os efeitos em qualquer ponto nunca passa de 255.
 6. **Biblioteca para SGDK.** `MSDK_init`, `MSDK_play`, `MSDK_stop`, `MSDK_sfx`, `MSDK_frame` (uma vez por quadro).
-7. **Entrada de VGM / XGM / Furnace.** Ler as amostras dos fluxos de DAC e de PSG e montar as 8 vozes.
+7. **Entrada de VGM / XGM / Furnace.** Ler as amostras dos fluxos de DAC e de PSG e montar as vozes.
 8. **Economia de ROM.** Escolher em que voz cada nota toca para repetir menos variantes; usar a mesma variante em várias músicas; meia
    taxa para graves; juntar antes duas vozes que sempre tocam juntas.
 9. **Qualidade.** O que sobra é o tremor (o Z80 espera o timer em passos de 21 ciclos, e o 68000 ainda o para durante a soma) e a taxa
