@@ -33,8 +33,8 @@ in Genesis Plus GX (the 3 PSG voices are not in this ROM yet, so their cost is n
 | Level of each sample | 0 dB | **+3.4 dB** |
 | Signal above the noise (rounding only) | 28.0 dB | **32.2 dB** |
 
-In the song files the DAC runs at 17.8 kHz instead of 13.3 kHz, which brings back treble, and the PSG is about 4.6 dB louder than it would be on the
-console, compared with the FM and the DAC.
+In the song files the DAC runs at 26.6 kHz instead of 13.3 kHz, which brings back the treble. This rate is **not tested on the console yet**: it gives
+the driver half the time per sample. The PSG is also about 3 dB louder than it would be on the console, compared with the FM and the DAC.
 
 ## Can I use it in my game today?
 
@@ -357,8 +357,8 @@ Plus GX (as 3 vozes do PSG ainda não estão nessa ROM, então o custo delas nã
 | Nível de cada amostra | 0 dB | **+3,4 dB** |
 | Sinal acima do chiado (só arredondamento) | 28,0 dB | **32,2 dB** |
 
-Nos arquivos da música o DAC roda a 17,8 kHz em vez de 13,3, o que devolve agudos, e o PSG está cerca de 4,6 dB mais alto do que ficaria no
-console, comparado com o FM e o DAC.
+Nos arquivos da música o DAC roda a 26,6 kHz em vez de 13,3, o que devolve os agudos. Essa taxa **ainda não foi testada no console**: sobra metade do
+tempo por amostra para o driver. O PSG também está cerca de 3 dB mais alto do que ficaria no console, comparado com o FM e o DAC.
 
 ## Já dá para usar no meu jogo?
 
